@@ -38,3 +38,10 @@ class Conversation(Base):
         server_default=func.now()
     )
     rating = Column(Integer, nullable=True)
+class Job(Base):
+    __tablename__ = "jobs"
+
+    id = Column(String(36), primary_key=True)
+    status = Column(String(20), nullable=False)
+    result = Column(Text, nullable=True)
+    created_at = Column(DateTime, server_default=func.now())

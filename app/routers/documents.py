@@ -1,7 +1,12 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from uuid import uuid4
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.services.document_service import summarize_document
+from app.database import get_db
+from app.models import Job
+from app.services.document_service import process_document_job, summarize_document
 
 router = APIRouter(tags=["Documents"])
 
@@ -40,7 +45,36 @@ async def upload_document(file: UploadFile = File(...)):
 
     summary = await run_in_threadpool(summarize_document, text)
 
+    return {"filename": filename, "summary": summary}
+
+
+@router.post("/jobs", status_code=202)
+async def create_job(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    text = await read_validated_text(file)
+
+    job_id = str(uuid4())
+    job = Job(id=job_id, status="pending")
+    db.add(job)
+    db.commit()
+
+    background_tasks.add_task(process_document_job, job_id, text)
+
+    return {"job_id": job_id, "status": "pending"}
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: str, db: Session = Depends(get_db)):
+    job = db.get(Job, job_id)
+
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+
     return {
-        "filename": filename,
-        "summary": summary
+        "job_id": job.id,
+        "status": job.status,
+        "result": job.result
     }

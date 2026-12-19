@@ -125,3 +125,7 @@ def test_memory_context(client, monkeypatch):
     )
 
     assert {"role": "user", "content": "My name is Ahmed"} in received_history
+def test_job_not_found(client):
+    response = client.get("/jobs/nonexistent-job")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Job not found"}
