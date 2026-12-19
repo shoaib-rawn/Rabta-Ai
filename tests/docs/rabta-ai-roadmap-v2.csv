@@ -1,0 +1,17 @@
+Din,Tareekh,Kaam
+1,Fri 18 Dec,Manual Step 22–28 + domain change ✅
+2,Sat 19 Dec,"Manual Part 10, 11, 13 (upload, jobs, tests) + Git/GitHub"
+🟡,Sun 20 Dec,Buffer
+3,Mon 21 Dec,chat_service.py refactor + CORS + 🔧 tool calling (orders table + get_order_status)
+4,Tue 22 Dec,📚 RAG lite: policy docs → chunks → embeddings → similarity search
+5,Wed 23 Dec,"🤖 CrewAI complaint crew, jo background jobs mein dono tools use kare"
+6,Thu 24 Dec,JavaScript/React basics + Next.js setup
+🟡,Fri 25 Dec,Buffer
+7,Sat 26 Dec,Chat UI + history + rating
+🟡,Sun 27 Dec,Buffer
+8,Mon 28 Dec,Complaint upload page + CrewAI ka live status UI mein
+9,Tue 29 Dec,Docker + docker-compose + PostgreSQL
+10,Wed 30 Dec,"LLMOps: har call aur har agent ke tokens/cost ka log, stats endpoint, eval script"
+11,Thu 31 Dec,GitHub Actions CI
+12,Fri 1 Jan,Azure deploy + Vercel
+13,Sat 2 Jan,"README, diagram, demo video"

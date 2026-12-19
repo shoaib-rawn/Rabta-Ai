@@ -1,0 +1,341 @@
+Interview mein har sawal ka jawab is tarteeb se dein: **Kya hai → Kyun zaroori hai → Mere project mein kahan use hua.** Neeche Step 1–28 se 20 sawal hain, aur aakhir mein pro level ke liye kuch extra.
+
+---
+
+## 🔧 Setup (Steps 1–8)
+
+### 1. Virtual environment kya hai aur kyun banate hain?
+
+Har project ki libraries ko alag rakhta hai, taa ke ek project ka version dusre ko kharab na kare.
+
+```
+python -m venv .venv
+.venv\Scripts\activate.bat
+```
+
+### 2. `requirements.txt` ka kya faida hai?
+
+Dusra developer bilkul wahi libraries aur versions install kar sakta hai.
+
+```
+pip freeze > requirements.txt      # save karna
+pip install -r requirements.txt    # dusre computer par install
+```
+
+### 3. API key code mein kyun nahi likhte?
+
+Code GitHub par jata hai aur key leak ho sakti hai. Key `.env` mein rakhte hain aur `.env` ko `.gitignore` mein daal dete hain.
+
+```python
+load_dotenv()
+key = os.environ["OPENAI_API_KEY"]
+```
+
+**Pro point:** key leak ho jaye to foran **revoke** kar ke nayi banayein.
+
+### 4. Separation of concerns kya hai?
+
+Har file ka sirf ek kaam hota hai. Misaal: AI model badalna ho to sirf `services/chatbot.py` badlegi, routers ko haath nahi lagana parega.
+
+| Layer    | Kaam                        |
+| -------- | --------------------------- |
+| routers  | Request lena, response dena |
+| services | Business logic aur AI       |
+| models   | Database tables             |
+| schemas  | API ka data validate karna  |
+
+### 5. `uvicorn app.main:app --reload` ka matlab samjhayein.
+
+- `app.main` → `app` folder ki `main.py` file
+- `:app` → us file mein `app = FastAPI()` wala object
+- `--reload` → code badalne par server khud restart ho jaye (sirf development mein)
+
+---
+
+## 🗄️ Database (Steps 9–12)
+
+### 6. ORM kya hai?
+
+ORM (Object Relational Mapping) mein SQL likhne ki jagah Python objects se database chalate hain.
+
+```python
+# SQL:  INSERT INTO conversations (session_id, message) VALUES ('u1', 'Hi');
+# ORM:
+db.add(Conversation(session_id="u1", message="Hi"))
+db.commit()
+```
+
+### 7. Engine, SessionLocal aur Session mein kya farq hai?
+
+- **Engine**: database tak ki sarak, yani connection.
+- **SessionLocal**: factory jo naye sessions banati hai.
+- **Session**: ek request ka database ke saath kaam. Har request ka apna session hota hai.
+
+### 8. `check_same_thread=False` kyun lagaya?
+
+SQLite by default ek connection ko sirf usi thread mein chalne deta hai jis ne use banaya. FastAPI alag threads use karta hai, is liye ye pabandi hatani parti hai. Lekin ek session phir bhi do requests mein share **nahi** karte.
+
+### 9. Dependency injection kya hai? `get_db` mein `yield` kyun hai?
+
+Endpoint bata deta hai ke use database chahiye, aur FastAPI khud session bana kar de deta hai. `yield` se pehle session banta hai, aur `finally` mein kaam ke baad lazmi band hota hai.
+
+```python
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+@router.get("/x")
+def x(db: Session = Depends(get_db)):
+    ...
+```
+
+### 10. `db.add()` aur `db.commit()` mein kya farq hai?
+
+- `add()`: record session mein rakha gaya, abhi database mein pakka save nahi hua.
+- `commit()`: ab database mein permanently save ho gaya.
+- Error aaye to `db.rollback()` adhoori tabdeeliyan wapis le leta hai.
+
+### 11. `create_all()` ki limitation kya hai?
+
+Ye sirf **nayi tables** banata hai. Mojooda table mein naya column (jaise `rating`) add nahi karta. Is ke liye migration chahiye. Step 24 mein ye kaam haath se `ALTER TABLE` chala kar kiya tha. Professional projects mein Alembic use hota hai:
+
+```
+alembic revision --autogenerate -m "add rating"
+alembic upgrade head
+```
+
+### 12. Model aur Schema mein kya farq hai?
+
+| Model (`models.py`)                | Schema (`schemas.py`)                 |
+| ---------------------------------- | ------------------------------------- |
+| Database mein data kaise save hoga | API mein data kaise aayega aur jayega |
+| SQLAlchemy                         | Pydantic                              |
+
+Misaal: user `id` aur `created_at` nahi bhejta, ye database khud banata hai. Is liye `ChatRequest` schema mein ye fields nahi hain.
+
+---
+
+## 🌐 API (Steps 13–24)
+
+### 13. APIRouter kyun use karte hain?
+
+50 endpoints ek `main.py` mein ho jayein to file sambhalna mushkil ho jata hai. Router se related endpoints alag files mein rehte hain.
+
+```python
+router = APIRouter(tags=["Chat"])     # chat.py mein
+app.include_router(chat.router)      # main.py mein
+```
+
+`include_router` na likhein to endpoint Swagger mein nazar hi nahi aayega.
+
+### 14. Path parameter aur request body mein kya farq hai?
+
+```
+GET  /history/user001                  ← path parameter (URL ke andar)
+POST /chat  {"session_id": "u1", ...}  ← request body (JSON)
+```
+
+### 15. GET, POST, PATCH aur DELETE kab use hote hain?
+
+| Method | Kaam             | Mera endpoint                |
+| ------ | ---------------- | ---------------------------- |
+| GET    | Data parhna      | `/history/{id}`              |
+| POST   | Naya banana      | `/chat`                      |
+| PATCH  | Thora sa badalna | `/conversations/{id}/rating` |
+| DELETE | Mitana           | `/history/{id}`              |
+
+PATCH aur PUT ka farq: PATCH resource ka sirf ek hissa badalta hai, PUT poora resource replace karta hai.
+
+### 16. Ye status codes kya batate hain: 200, 404, 422, 500?
+
+- **200**: sab theek
+- **404**: cheez nahi mili (jaise delete karte waqt history mojood na ho)
+- **422**: request ka data ghalat hai (Pydantic ne reject kiya)
+- **500**: server ke code mein error hai
+
+### 17. Pydantic validation ka faida kya hai?
+
+Ghalat data database tak pohanchne se **pehle** hi ruk jata hai.
+
+```python
+class RatingRequest(BaseModel):
+    rating: int = Field(ge=1, le=5)
+# rating = 10 bhejein → 422, database ko haath bhi nahi laga
+```
+
+`from_attributes=True` se Pydantic SQLAlchemy object ko seedha parh kar JSON bana leta hai.
+
+---
+
+## 🧠 AI Memory (Steps 25–28)
+
+### 18. Kya database lagane se LLM ko memory mil jati hai?
+
+**Nahi.** LLM stateless hota hai, yani har call par sab kuch bhool jata hai. Data save karna aur us ko use karna do alag kaam hain. Purani history khud nikaal kar har call ke saath bhejni parti hai.
+
+```python
+history = [
+    {"role": "user", "content": "My name is Ahmed."},
+    {"role": "assistant", "content": "Nice to meet you!"}
+]
+generate_response("What is my name?", history)   # → "Ahmed"
+```
+
+### 19. Sirf last 5 messages kyun bheje? `desc()` ke baad `reverse()` kyun kiya?
+
+Saari history har baar bhejne se tokens, kharcha aur response ka waqt, teeno barhte hain. Is liye sirf aakhri 5 bheje. Is tareeqe ko **sliding window** kehte hain.
+
+```python
+.order_by(Conversation.id.desc()).limit(5).all()  # sab se naye 5 records
+previous_records.reverse()                         # purane se naye ki tarteeb mein
+```
+
+`desc()` se naye 5 records milte hain. `reverse()` se wo sahi tarteeb mein aa jate hain, taa ke LLM baat chronological order mein parhe.
+
+### 20. Kya session ID se security ho jati hai?
+
+**Nahi.** Session ID sirf conversations ko alag rakhti hai, ye authentication nahi hai. Jis kisi ko `user001` pata ho, wo `GET /history/user001` kar ke us ki history parh sakta hai. Asal hal login + JWT token hai, aur ye check ke session isi user ka hai.
+
+---
+
+## 🚀 Pro Level Extra
+
+Ye sawal aksar seniors poochte hain:
+
+1. **ORM se SQL injection kaise rukta hai?** ORM values ko parameterized query mein bhejta hai (`WHERE session_id = :session_id`), is liye user ka input SQL command ke tor par nahi chalta.
+2. **`def` aur `async def` mein kya farq hai?** FastAPI normal `def` ko threadpool mein chalata hai, is liye blocking OpenAI call ke liye ye theek hai. `async def` ke andar blocking call server ko rok deti hai. Isi liye Step 31 mein `run_in_threadpool` use hua tha.
+3. **5 messages ki window ka kya nuqsan hai?** Ye tokens ki guarantee nahi deti, kyunke 5 lambe messages bhi bohat tokens le sakte hain. Pro hal: token count ke hisaab se window rakhein, ya purani baaton ka summary bana kar bhejein.
+4. **Production mein SQLite kyun nahi?** Ek waqt mein bohat log likhein to `database is locked` ka error aata hai, aur cloud container restart hone par file mit jati hai. Production mein PostgreSQL use karte hain.
+5. **Tests mein OpenAI ko mock kyun karte hain?** Mock karne se tests tez chalte hain, muft hote hain, aur har baar ek jaisa result dete hain. LLM ka jawab har baar badal sakta hai, is liye assert karna mushkil hota hai.
+
+---
+
+Agar aap chahein to main inhi 20 sawalon ke **flashcards ya quiz** bana sakta hoon, taa ke aap khud ko test kar sakein. 🎯
+Ji haan, bilkul! Ye **20 aur sawal** pichle wale se bhi zyada basic hain. Interview aksar inhi se shuru hota hai.
+
+---
+
+## 🌐 Web aur API ki Basics
+
+**1. API kya hai?**
+Do programs ke beech baat karne ka tareeqa. Ise restaurant ke waiter ki tarah samjhein: customer (frontend) order deta hai, waiter (API) kitchen (backend) tak le jata hai, aur khana (response) wapis lata hai.
+
+**2. Endpoint kya hota hai?**
+API ka ek khaas address jahan ek khaas kaam hota hai.
+
+```
+POST /chat     → AI se jawab lena
+GET  /health   → server ka haal check karna
+```
+
+**3. HTTP request aur response mein kya hota hai?**
+
+- **Request:** method (GET/POST) + URL + data (body)
+- **Response:** status code (200, 404...) + data (JSON)
+
+**4. JSON kya hai?**
+Data bhejne ka text format, jo har programming language samajhti hai.
+
+```json
+{ "session_id": "user001", "message": "Hello" }
+```
+
+**5. Swagger kya hai?**
+FastAPI ka khud bana hua page (`/docs`), jahan bina code likhe API test kar sakte hain.
+
+**6. `127.0.0.1:8000` ka matlab kya hai?**
+`127.0.0.1` matlab **aap ka apna computer** (localhost). `8000` port hai, yani computer ka "darwaza number" jis par server sun raha hai.
+
+**7. FastAPI hi kyun chuna?**
+Tez hai, Swagger khud ban jata hai, Pydantic se validation khud ho jati hai, aur code chhota rehta hai.
+
+**8. `/health` endpoint kyun banate hain?**
+Doosre systems (jaise Azure) is se check karte hain ke server zinda hai ya nahi. Jawab na mile to server restart kar dete hain.
+
+---
+
+## 🐍 Python ki Basics
+
+**9. `@app.get("/")` mein `@` kya hai?**
+Ise **decorator** kehte hain. Ye neeche wale function ko URL ke saath jor deta hai.
+
+```python
+@app.get("/health")
+def health():                 # /health par ye function chalega
+    return {"status": "healthy"}
+```
+
+**10. `__init__.py` khaali kyun hoti hai, phir bhi zaroori kyun hai?**
+Ye Python ko batati hai ke ye folder ek **package** hai, taa ke ye import kaam kare:
+
+```python
+from app.routers import chat
+```
+
+**11. `import x` aur `from x import y` mein kya farq hai?**
+
+```python
+import os                      # poora module → os.environ
+from openai import OpenAI      # sirf ek cheez → OpenAI()
+```
+
+**12. List aur dictionary mein kya farq hai?**
+List tarteeb wali cheezon ka group hai `[...]`. Dictionary key-value jore hain `{...}`. Hamari history **dictionaries ki list** hai:
+
+```python
+history = [{"role": "user", "content": "Hi"}]
+```
+
+---
+
+## 🗄️ Database ki Basics
+
+**13. Table, row aur column kya hain?**
+Excel sheet ki tarah samjhein:
+
+- **Table:** `conversations` (poori sheet)
+- **Column:** `message`, `response` (headings)
+- **Row:** ek mukammal conversation (ek line)
+
+**14. Primary key kya hai?**
+Har row ki unique pehchaan. Do rows ki `id` kabhi ek jaisi nahi ho sakti.
+
+```python
+id = Column(Integer, primary_key=True)
+```
+
+**15. `nullable=False` aur `index=True` kya karte hain?**
+
+- `nullable=False`: ye column khaali nahi chhora ja sakta.
+- `index=True`: is column se search tez ho jati hai, bilkul kitaab ki fehrist (index) ki tarah.
+
+**16. SQLite aur PostgreSQL mein kya farq hai?**
+SQLite ek file hai (`chatbot.db`) aur alag server nahi mangta, is liye seekhne ke liye achha hai. PostgreSQL alag database server hai, jo bohat saare users ek saath sambhal sakta hai, is liye production ke liye hai.
+
+---
+
+## 🤖 AI ki Basics
+
+**17. System prompt kya hai?**
+Bot ke rules aur shakhsiyat, jo har call ke saath jati hai.
+
+```
+You are PakShop's assistant. Delivery charges are PKR 250.
+Do not invent company policies.
+```
+
+**18. `role: user` aur `role: assistant` kya hain?**
+LLM ko batate hain ke kaunsi baat customer ne ki aur kaunsi bot ne. Is se LLM ko poori guftagu samajh aati hai.
+
+**19. Token kya hai?**
+Text ke chhote tukre, kabhi poora lafz aur kabhi lafz ka hissa. OpenAI ka kharcha **tokens par** lagta hai, is liye lambi history = zyada kharcha.
+
+**20. Ek hi sawal par LLM har baar alag jawab kyun deta hai?**
+LLM har lafz probability se chunta hai, is liye alfaaz badal jate hain lekin matlab wahi rehta hai. Isi liye manual mein likha tha ke "exact wording may differ", aur isi liye tests mein OpenAI ko mock karte hain.
+
+---
+
+💡 **Tayyari ka tareeqa:** har sawal ka jawab **bol kar** dein, jaise asal interview mein dete hain. Jo jawab atak jaye, us par nishaan laga dein aur dobara parhein.

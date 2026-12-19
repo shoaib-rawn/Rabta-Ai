@@ -1,0 +1,40 @@
+from sqlalchemy import Column
+from sqlalchemy import Integer
+from sqlalchemy import String
+from sqlalchemy import Text
+from sqlalchemy import DateTime
+from sqlalchemy import func
+
+from app.database import Base
+
+
+class Conversation(Base):
+
+    __tablename__ = "conversations"
+
+    id = Column(
+        Integer,
+        primary_key=True
+    )
+
+    session_id = Column(
+        String(100),
+        nullable=False,
+        index=True
+    )
+
+    message = Column(
+        Text,
+        nullable=False
+    )
+
+    response = Column(
+        Text,
+        nullable=False
+    )
+
+    created_at = Column(
+        DateTime,
+        server_default=func.now()
+    )
+    rating = Column(Integer, nullable=True)
