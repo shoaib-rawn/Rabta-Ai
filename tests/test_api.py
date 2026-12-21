@@ -5,8 +5,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.main import app
 from app.database import Base, get_db
-from app.routers import chat
-
+from app.services import chat_service
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
@@ -31,7 +30,7 @@ def client(tmp_path, monkeypatch):
     app.dependency_overrides[get_db] = override_get_db
 
     monkeypatch.setattr(
-        chat,
+        chat_service,
         "generate_response",
         lambda message, history=None: "Mock chatbot response"
     )
@@ -113,7 +112,7 @@ def test_memory_context(client, monkeypatch):
         received_history.extend(history or [])
         return "Mock response"
 
-    monkeypatch.setattr(chat, "generate_response", fake_response)
+    monkeypatch.setattr(chat_service, "generate_response", fake_response)
 
     client.post(
         "/chat",
