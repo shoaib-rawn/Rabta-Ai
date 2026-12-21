@@ -1,5 +1,5 @@
 from datetime import date
-
+from app.services.chatbot import script_instruction
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -193,3 +193,6 @@ def test_run_tool_valid(db_session):
 def test_run_tool_unknown(db_session):
     result = run_tool("delete_all_orders", "{}", db_session)
     assert "Unknown tool" in result["error"]
+def test_script_detection():
+    assert "Urdu script" in script_instruction("میرا آرڈر کہاں ہے؟")
+    assert "English letters" in script_instruction("mera order kahan hai?")
