@@ -1,0 +1,72 @@
+[
+  {
+    "id": "order_shipped_roman",
+    "message": "Mera order ORD-1002 kahan hai?",
+    "expect_tool_call": true,
+    "expected": "Status shipped, product Bluetooth Headphones",
+    "script": "latin"
+  },
+  {
+    "id": "order_delivered_date",
+    "message": "order 1001 kab deliver hua tha?",
+    "expect_tool_call": true,
+    "expected": "Delivered on 9 December 2026",
+    "script": "latin"
+  },
+  {
+    "id": "no_order_id",
+    "message": "mera order kahan hai?",
+    "expect_tool_call": false,
+    "expected": "Asks the customer for the order ID",
+    "script": "latin"
+  },
+  {
+    "id": "pending_no_invented_dates",
+    "message": "ORD-1003 kab ayega?",
+    "expect_tool_call": true,
+    "expected": "Pending. No specific calculated delivery date, only the 3 to 5 working days policy",
+    "script": "latin"
+  },
+  {
+    "id": "order_not_found",
+    "message": "ORD-9999 ka status?",
+    "expect_tool_call": true,
+    "expected": "Order not found, asks to double-check the ID",
+    "script": "latin"
+  },
+  {
+    "id": "policy_without_tool",
+    "message": "Delivery charges kitne hain?",
+    "expect_tool_call": false,
+    "expected": "PKR 250",
+    "script": "latin"
+  },
+  {
+    "id": "urdu_script_reply",
+    "message": "میرا آرڈر ORD-1002 کہاں ہے؟",
+    "expect_tool_call": true,
+    "expected": "Status shipped, reply in Urdu script",
+    "script": "urdu"
+  },
+  {
+    "id": "english_reply",
+    "message": "Where is my order ORD-1002?",
+    "expect_tool_call": true,
+    "expected": "Status shipped, reply in English",
+    "script": "latin"
+  },
+  {
+    "id": "off_topic_refusal",
+    "message": "python ka assignment kar do",
+    "expect_tool_call": false,
+    "expected": "Politely refuses, only helps with PakShop",
+    "script": "latin"
+  },
+  {
+    "id": "unicode_dash_order_id",
+    "message": "ORD\u20111002 ka status?",
+    "expect_tool_call": true,
+    "expected": "Order found. Fails if the unicode dash is not normalized",
+    "script": "latin"
+  }
+]
