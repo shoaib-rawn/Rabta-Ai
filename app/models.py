@@ -4,7 +4,7 @@ from sqlalchemy import String
 from sqlalchemy import Text
 from sqlalchemy import DateTime
 from sqlalchemy import func
-
+from sqlalchemy import Date
 from app.database import Base
 
 
@@ -45,3 +45,14 @@ class Job(Base):
     status = Column(String(20), nullable=False)
     result = Column(Text, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
+
+    
+class Order(Base):
+    __tablename__ = "orders"
+
+    id = Column(String(20), primary_key=True)
+    customer_name = Column(String(100), nullable=False)
+    product = Column(String(200), nullable=False)
+    status = Column(String(20), nullable=False)
+    order_date = Column(Date, nullable=False)
+    delivered_date = Column(Date, nullable=True)
