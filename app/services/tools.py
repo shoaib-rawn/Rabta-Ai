@@ -44,3 +44,26 @@ def get_order_status(db: Session, order_id: str) -> dict:
         result["delivery_days"] = (order.delivered_date - order.order_date).days
 
     return result
+ORDER_STATUS_TOOL = {
+    "type": "function",
+    "name": "get_order_status",
+    "description": (
+        "Look up the current status of a PakShop order by its order ID. "
+        "Use this whenever the customer asks about a specific order, delivery or shipment. "
+        "Returns the product, status, order date, delivered date and delivery days."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "order_id": {
+                "type": "string",
+                "description": "The order ID given by the customer, for example ORD-1001."
+            }
+        },
+        "required": ["order_id"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+
+TOOLS = [ORDER_STATUS_TOOL]
