@@ -1,5 +1,5 @@
 import re
-
+import json
 from sqlalchemy.orm import Session
 
 from app.models import Order
@@ -67,3 +67,19 @@ ORDER_STATUS_TOOL = {
 }
 
 TOOLS = [ORDER_STATUS_TOOL]
+TOOL_FUNCTIONS = {
+    "get_order_status": get_order_status,
+}
+
+
+def run_tool(name: str, raw_arguments: str, db: Session) -> dict:
+    tool_function = TOOL_FUNCTIONS.get(name)
+
+    if tool_function is None:
+        return {"error": f"Unknown tool: {name}"}
+
+    try:
+        arguments = json.loads(raw_arguments)
+        return tool_function(db, **arguments)
+    except Exception:
+        return {"error": "The tool could not be run. Please try again later."}

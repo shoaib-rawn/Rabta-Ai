@@ -27,7 +27,7 @@ def get_recent_history(db: Session, session_id: str):
 def handle_chat(db: Session, session_id: str, message: str):
     history = get_recent_history(db, session_id)
 
-    answer = generate_response(message, history)
+    answer = generate_response(message, history, db)
 
     conversation = Conversation(
         session_id=session_id,

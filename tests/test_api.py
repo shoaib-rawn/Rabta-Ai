@@ -1,14 +1,18 @@
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from datetime import date
 
-from app.models import Order
-from app.services.tools import get_order_status
-from app.main import app
 from app.database import Base, get_db
+from app.main import app
+from app.models import Order
 from app.services import chat_service
+from app.services.tools import get_order_status, run_tool
+
+
+# ---------- Fixtures ----------
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
@@ -32,10 +36,11 @@ def client(tmp_path, monkeypatch):
 
     app.dependency_overrides[get_db] = override_get_db
 
+    # Step 8: nakli function bhi ab db qabool karta hai
     monkeypatch.setattr(
         chat_service,
         "generate_response",
-        lambda message, history=None: "Mock chatbot response"
+        lambda message, history=None, db=None: "Mock chatbot response"
     )
 
     try:
@@ -45,6 +50,28 @@ def client(tmp_path, monkeypatch):
         app.dependency_overrides.clear()
         test_engine.dispose()
 
+
+@pytest.fixture
+def db_session(tmp_path):
+    engine = create_engine(f"sqlite:///{(tmp_path / 'tools.db').as_posix()}")
+    Base.metadata.create_all(bind=engine)
+    TestingSession = sessionmaker(bind=engine)
+    db = TestingSession()
+
+    db.add(Order(
+        id="ORD-1001", customer_name="Ahmed", product="Wireless Keyboard",
+        status="delivered", order_date=date(2026, 12, 1), delivered_date=date(2026, 12, 9)
+    ))
+    db.commit()
+
+    try:
+        yield db
+    finally:
+        db.close()
+        engine.dispose()
+
+
+# ---------- API tests ----------
 
 def test_health(client):
     response = client.get("/health")
@@ -111,7 +138,8 @@ def test_invalid_file(client):
 def test_memory_context(client, monkeypatch):
     received_history = []
 
-    def fake_response(message, history=None):
+    # Step 8: nakli function bhi ab db qabool karta hai
+    def fake_response(message, history=None, db=None):
         received_history.extend(history or [])
         return "Mock response"
 
@@ -127,29 +155,15 @@ def test_memory_context(client, monkeypatch):
     )
 
     assert {"role": "user", "content": "My name is Ahmed"} in received_history
+
+
 def test_job_not_found(client):
     response = client.get("/jobs/nonexistent-job")
     assert response.status_code == 404
     assert response.json() == {"detail": "Job not found"}
-@pytest.fixture
-def db_session(tmp_path):
-    engine = create_engine(f"sqlite:///{(tmp_path / 'tools.db').as_posix()}")
-    Base.metadata.create_all(bind=engine)
-    TestingSession = sessionmaker(bind=engine)
-    db = TestingSession()
 
-    db.add(Order(
-        id="ORD-1001", customer_name="Ahmed", product="Wireless Keyboard",
-        status="delivered", order_date=date(2026, 12, 1), delivered_date=date(2026, 12, 9)
-    ))
-    db.commit()
 
-    try:
-        yield db
-    finally:
-        db.close()
-        engine.dispose()
-
+# ---------- Tool tests ----------
 
 def test_tool_finds_order(db_session):
     result = get_order_status(db_session, "ord-1001 ")
@@ -168,3 +182,14 @@ def test_tool_invalid_id(db_session):
     result = get_order_status(db_session, "hello")
     assert result["found"] is False
     assert "Invalid" in result["error"]
+
+
+# Step 8: run_tool aur allowlist ke tests
+def test_run_tool_valid(db_session):
+    result = run_tool("get_order_status", '{"order_id": "ORD-1001"}', db_session)
+    assert result["found"] is True
+
+
+def test_run_tool_unknown(db_session):
+    result = run_tool("delete_all_orders", "{}", db_session)
+    assert "Unknown tool" in result["error"]
