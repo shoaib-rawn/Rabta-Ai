@@ -1,0 +1,46 @@
+import re
+
+from sqlalchemy.orm import Session
+
+from app.models import Order
+
+ORDER_ID_PATTERN = re.compile(r"^ORD-\d{4}$")
+
+
+def normalize_order_id(raw_order_id: str) -> str:
+    order_id = str(raw_order_id).strip().upper()
+    if order_id.isdigit():
+        order_id = f"ORD-{order_id}"
+    return order_id
+
+
+def get_order_status(db: Session, order_id: str) -> dict:
+    normalized_id = normalize_order_id(order_id)
+
+    if not ORDER_ID_PATTERN.match(normalized_id):
+        return {
+            "found": False,
+            "error": "Invalid order ID format. Expected format: ORD-1234."
+        }
+
+    order = db.get(Order, normalized_id)
+
+    if order is None:
+        return {
+            "found": False,
+            "error": f"No order found with ID {normalized_id}."
+        }
+
+    result = {
+        "found": True,
+        "order_id": order.id,
+        "product": order.product,
+        "status": order.status,
+        "order_date": order.order_date.isoformat(),
+        "delivered_date": order.delivered_date.isoformat() if order.delivered_date else None,
+    }
+
+    if order.delivered_date:
+        result["delivery_days"] = (order.delivered_date - order.order_date).days
+
+    return result
