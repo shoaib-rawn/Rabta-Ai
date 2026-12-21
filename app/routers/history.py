@@ -16,7 +16,9 @@ def get_history(session_id: str, db: Session = Depends(get_db)):
         .order_by(Conversation.id)
         .all()
     )
-    return conversations
+    return conversations  
+
+
 @router.delete("/history/{session_id}")
 def delete_history(session_id: str, db: Session = Depends(get_db)):
     deleted_count = (
@@ -33,6 +35,8 @@ def delete_history(session_id: str, db: Session = Depends(get_db)):
         "message": "History deleted successfully",
         "deleted_records": deleted_count
     }
+
+
 @router.patch("/conversations/{conversation_id}/rating")
 def update_rating(conversation_id: int, request: RatingRequest, db: Session = Depends(get_db)):
     conversation = db.get(Conversation, conversation_id)

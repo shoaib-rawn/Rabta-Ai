@@ -38,5 +38,9 @@ def chat(request: ChatRequest, db: Session = Depends(get_db)):
     )
     db.add(conversation)
     db.commit()
+#     1. RETRIEVE   →  purana context nikalo
+# 2. FORMAT     →  AI ki zubaan mein badlo
+# 3. GENERATE   →  AI se jawab lo
+# 4. PERSIST    →  nateeja save karo
 
     return {"session_id": request.session_id, "answer": answer}
