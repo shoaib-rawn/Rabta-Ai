@@ -1,6 +1,9 @@
 from datetime import date
 from app.services.chatbot import script_instruction
 import pytest
+from app import index_knowledge
+from app.models import KnowledgeChunk, Order
+from app.services.rag import chunk_markdown, cosine_similarity, split_long_text
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -209,3 +212,23 @@ def test_split_long_text_overlap():
     pieces = split_long_text(text, max_words=100, overlap=20)
     assert len(pieces) == 3
     assert pieces[1].split()[0] == "w80"
+
+
+def test_cosine_similarity():
+    assert cosine_similarity([1, 0], [1, 0]) == 1.0
+    assert cosine_similarity([1, 0], [0, 1]) == 0.0
+    assert round(cosine_similarity([1, 1], [1, 0]), 3) == 0.707
+    assert cosine_similarity([0, 0], [1, 0]) == 0.0
+def test_index_business_is_idempotent(db_session, monkeypatch):
+    monkeypatch.setattr(
+        index_knowledge, "embed_texts",
+        lambda texts: [[0.1, 0.2, 0.3] for _ in texts]
+    )
+
+    first = index_knowledge.index_business(db_session, "pakshop")
+    second = index_knowledge.index_business(db_session, "pakshop")
+
+    total = db_session.query(KnowledgeChunk).filter(KnowledgeChunk.business == "pakshop").count()
+    assert first > 0
+    assert first == second
+    assert total == first
