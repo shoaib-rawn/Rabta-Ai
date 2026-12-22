@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-
+from app.services.rag import chunk_markdown, split_long_text
 from app.database import Base, get_db
 from app.main import app
 from app.models import Order
@@ -196,3 +196,16 @@ def test_run_tool_unknown(db_session):
 def test_script_detection():
     assert "Urdu script" in script_instruction("میرا آرڈر کہاں ہے؟")
     assert "English letters" in script_instruction("mera order kahan hai?")
+def test_chunk_markdown_splits_by_heading():
+    text = "# Policy\n\n## Refunds\nRefunds take 5 days.\n\n## Warranty\nWarranty is 6 months."
+    chunks = chunk_markdown(text, "test.md")
+    assert len(chunks) == 2
+    assert chunks[0]["heading"] == "Refunds"
+    assert chunks[1]["text"] == "Policy > Warranty\nWarranty is 6 months."
+
+
+def test_split_long_text_overlap():
+    text = " ".join(f"w{i}" for i in range(250))
+    pieces = split_long_text(text, max_words=100, overlap=20)
+    assert len(pieces) == 3
+    assert pieces[1].split()[0] == "w80"
