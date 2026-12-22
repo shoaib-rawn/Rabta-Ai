@@ -1,6 +1,6 @@
 import json
 from datetime import date
-
+from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -180,7 +180,8 @@ def test_tool_finds_order(db_session):
     result = get_order_status(db_session, "ord-1001 ")
     assert result["found"] is True
     assert result["status"] == "delivered"
-    assert result["delivery_days"] == 8
+    assert result["days_from_order_to_delivery"] == 8
+    assert result["days_since_delivery"] >= 0
     assert "customer_name" not in result
 
 
@@ -289,3 +290,17 @@ def test_search_policies_rejects_empty_query(db_session):
     result = tools.search_policies(db_session, "   ")
     assert result["found"] is False
     assert "error" in result
+EVAL_DIR = Path(__file__).resolve().parent.parent / "eval"
+
+
+def test_eval_case_files_are_valid():
+    chat_cases = json.loads((EVAL_DIR / "chat_cases.json").read_text(encoding="utf-8"))
+    for case in chat_cases:
+        assert {"id", "message", "required_tools", "reply_language", "expected"} <= case.keys()
+
+    ids = [case["id"] for case in chat_cases]
+    assert len(ids) == len(set(ids))
+
+    retrieval_cases = json.loads((EVAL_DIR / "retrieval_cases.json").read_text(encoding="utf-8"))
+    for case in retrieval_cases:
+        assert {"query", "language", "expected_source", "expected_heading"} <= case.keys()

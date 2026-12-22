@@ -1,10 +1,15 @@
-import re
 import json
-from sqlalchemy.orm import Session
 import os
+import re
+from datetime import date
+
+from sqlalchemy.orm import Session
+
 from app.models import Order
 from app.services.rag import search_knowledge
+
 ORDER_ID_PATTERN = re.compile(r"^ORD-\d{4}$")
+MAX_QUERY_LENGTH = 300
 
 
 def normalize_order_id(raw_order_id: str) -> str:
@@ -41,57 +46,10 @@ def get_order_status(db: Session, order_id: str) -> dict:
     }
 
     if order.delivered_date:
-        result["delivery_days"] = (order.delivered_date - order.order_date).days
+        result["days_from_order_to_delivery"] = (order.delivered_date - order.order_date).days
+        result["days_since_delivery"] = (date.today() - order.delivered_date).days
 
     return result
-ORDER_STATUS_TOOL = {
-    "type": "function",
-    "name": "get_order_status",
-    "description": (
-        "Look up the current status of a PakShop order by its order ID. "
-        "Use this whenever the customer asks about a specific order, delivery or shipment. "
-        "Returns the product, status, order date, delivered date and delivery days."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "order_id": {
-                "type": "string",
-                "description": "The order ID given by the customer, for example ORD-1001."
-            }
-        },
-        "required": ["order_id"],
-        "additionalProperties": False
-    },
-    "strict": True
-}
-SEARCH_POLICIES_TOOL = {
-    "type": "function",
-    "name": "search_policies",
-    "description": (
-        "Search PakShop's official policy documents about returns, refunds, warranty, "
-        "shipping, delivery charges and payments. Use this for any question about rules, "
-        "policies, time limits, charges or payment methods, especially when the answer "
-        "is not in your instructions. Returns the most relevant policy sections with their source file."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "query": {
-                "type": "string",
-                "description": (
-                    "A short search query IN ENGLISH describing what the customer wants to know, "
-                    "for example 'free delivery threshold' or 'warranty period for electronics'."
-                )
-            }
-        },
-        "required": ["query"],
-        "additionalProperties": False
-    },
-    "strict": True
-}
-
-MAX_QUERY_LENGTH = 300
 
 
 def search_policies(db: Session, query: str) -> dict:
@@ -118,11 +76,64 @@ def search_policies(db: Session, query: str) -> dict:
         ],
     }
 
+
+ORDER_STATUS_TOOL = {
+    "type": "function",
+    "name": "get_order_status",
+    "description": (
+        "Look up the current status of a PakShop order by its order ID. "
+        "Use this whenever the customer asks about a specific order, delivery or shipment. "
+        "Returns the product, status, order date, delivered date, "
+        "days_from_order_to_delivery and days_since_delivery."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "order_id": {
+                "type": "string",
+                "description": "The order ID given by the customer, for example ORD-1001."
+            }
+        },
+        "required": ["order_id"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+
+SEARCH_POLICIES_TOOL = {
+    "type": "function",
+    "name": "search_policies",
+    "description": (
+        "Search PakShop's official policy documents about returns, refunds, warranty, "
+        "shipping, delivery charges and payments. Use this for any question about rules, "
+        "policies, time limits, charges or payment methods, especially when the answer "
+        "is not in your instructions. Returns the most relevant policy sections with their source file."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": (
+                    "A short search query IN ENGLISH describing what the customer wants to know, "
+                    "for example 'free delivery threshold' or 'warranty period for electronics'."
+                )
+            }
+        },
+        "required": ["query"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+
 TOOLS = [ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL]
+
 TOOL_FUNCTIONS = {
     "get_order_status": get_order_status,
     "search_policies": search_policies,
 }
+
+
 def run_tool(name: str, raw_arguments: str, db: Session) -> dict:
     tool_function = TOOL_FUNCTIONS.get(name)
 

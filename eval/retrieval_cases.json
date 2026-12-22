@@ -1,0 +1,16 @@
+[
+  {"query": "warranty kitni hai?", "language": "roman_urdu", "expected_source": "warranty.md", "expected_heading": "Electronics warranty"},
+  {"query": "warranty period for electronics", "language": "english", "expected_source": "warranty.md", "expected_heading": "Electronics warranty"},
+  {"query": "kya 5000 se upar delivery free hai?", "language": "roman_urdu", "expected_source": "shipping_and_delivery.md", "expected_heading": "Delivery charges"},
+  {"query": "free delivery threshold", "language": "english", "expected_source": "shipping_and_delivery.md", "expected_heading": "Delivery charges"},
+  {"query": "damaged item kitne din mein report karna hai?", "language": "roman_urdu", "expected_source": "returns_and_refunds.md", "expected_heading": "Damaged or wrong item"},
+  {"query": "how long to report a damaged item", "language": "english", "expected_source": "returns_and_refunds.md", "expected_heading": "Damaged or wrong item"},
+  {"query": "jazzcash se payment ho jayegi?", "language": "roman_urdu", "expected_source": "payments.md", "expected_heading": "Mobile wallets"},
+  {"query": "can I pay with mobile wallets", "language": "english", "expected_source": "payments.md", "expected_heading": "Mobile wallets"},
+  {"query": "refund kitne din mein aata hai?", "language": "roman_urdu", "expected_source": "returns_and_refunds.md", "expected_heading": "Refunds"},
+  {"query": "how long does a refund take", "language": "english", "expected_source": "returns_and_refunds.md", "expected_heading": "Refunds"},
+  {"query": "order cancel ho sakta hai?", "language": "roman_urdu", "expected_source": "shipping_and_delivery.md", "expected_heading": "Cancelling an order"},
+  {"query": "can I cancel my order", "language": "english", "expected_source": "shipping_and_delivery.md", "expected_heading": "Cancelling an order"},
+  {"query": "earphones wapis ho sakte hain?", "language": "roman_urdu", "expected_source": "returns_and_refunds.md", "expected_heading": "Non-returnable items"},
+  {"query": "which items cannot be returned", "language": "english", "expected_source": "returns_and_refunds.md", "expected_heading": "Non-returnable items"}
+]
