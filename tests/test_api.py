@@ -1,17 +1,18 @@
+import json
 from datetime import date
-from app.services.chatbot import script_instruction
+
 import pytest
-from app import index_knowledge
-from app.models import KnowledgeChunk, Order
-from app.services.rag import chunk_markdown, cosine_similarity, split_long_text
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from app.services.rag import chunk_markdown, split_long_text
+
+from app import index_knowledge
 from app.database import Base, get_db
 from app.main import app
-from app.models import Order
-from app.services import chat_service
+from app.models import KnowledgeChunk, Order
+from app.services import chat_service, rag, tools
+from app.services.chatbot import script_instruction
+from app.services.rag import chunk_markdown, cosine_similarity, split_long_text
 from app.services.tools import get_order_status, run_tool
 
 
@@ -39,7 +40,6 @@ def client(tmp_path, monkeypatch):
 
     app.dependency_overrides[get_db] = override_get_db
 
-    # Step 8: nakli function bhi ab db qabool karta hai
     monkeypatch.setattr(
         chat_service,
         "generate_response",
@@ -74,7 +74,16 @@ def db_session(tmp_path):
         engine.dispose()
 
 
-# ---------- API tests ----------
+def add_chunk(db, heading, vector, model=None):
+    db.add(KnowledgeChunk(
+        business="testshop", source="test.md", heading=heading,
+        text=f"Test > {heading}", embedding=json.dumps(vector),
+        embedding_model=model or rag.EMBEDDING_MODEL,
+    ))
+    db.commit()
+
+
+# ---------- API tests (Day 1-2) ----------
 
 def test_health(client):
     response = client.get("/health")
@@ -141,7 +150,6 @@ def test_invalid_file(client):
 def test_memory_context(client, monkeypatch):
     received_history = []
 
-    # Step 8: nakli function bhi ab db qabool karta hai
     def fake_response(message, history=None, db=None):
         received_history.extend(history or [])
         return "Mock response"
@@ -166,7 +174,7 @@ def test_job_not_found(client):
     assert response.json() == {"detail": "Job not found"}
 
 
-# ---------- Tool tests ----------
+# ---------- Order tool tests (Day 3) ----------
 
 def test_tool_finds_order(db_session):
     result = get_order_status(db_session, "ord-1001 ")
@@ -187,7 +195,6 @@ def test_tool_invalid_id(db_session):
     assert "Invalid" in result["error"]
 
 
-# Step 8: run_tool aur allowlist ke tests
 def test_run_tool_valid(db_session):
     result = run_tool("get_order_status", '{"order_id": "ORD-1001"}', db_session)
     assert result["found"] is True
@@ -196,9 +203,15 @@ def test_run_tool_valid(db_session):
 def test_run_tool_unknown(db_session):
     result = run_tool("delete_all_orders", "{}", db_session)
     assert "Unknown tool" in result["error"]
+
+
 def test_script_detection():
     assert "Urdu script" in script_instruction("میرا آرڈر کہاں ہے؟")
     assert "English letters" in script_instruction("mera order kahan hai?")
+
+
+# ---------- RAG tests (Day 4) ----------
+
 def test_chunk_markdown_splits_by_heading():
     text = "# Policy\n\n## Refunds\nRefunds take 5 days.\n\n## Warranty\nWarranty is 6 months."
     chunks = chunk_markdown(text, "test.md")
@@ -219,6 +232,8 @@ def test_cosine_similarity():
     assert cosine_similarity([1, 0], [0, 1]) == 0.0
     assert round(cosine_similarity([1, 1], [1, 0]), 3) == 0.707
     assert cosine_similarity([0, 0], [1, 0]) == 0.0
+
+
 def test_index_business_is_idempotent(db_session, monkeypatch):
     monkeypatch.setattr(
         index_knowledge, "embed_texts",
@@ -232,3 +247,45 @@ def test_index_business_is_idempotent(db_session, monkeypatch):
     assert first > 0
     assert first == second
     assert total == first
+
+
+def test_search_ranks_and_filters(db_session, monkeypatch):
+    add_chunk(db_session, "Warranty", [1.0, 0.0])
+    add_chunk(db_session, "Payments", [0.0, 1.0])
+    add_chunk(db_session, "Delivery", [0.8, 0.6])
+    monkeypatch.setattr(rag, "embed_texts", lambda texts: [[1.0, 0.0]])
+
+    results = rag.search_knowledge(db_session, "testshop", "warranty?", top_k=3, min_score=0.5)
+
+    assert [r["heading"] for r in results] == ["Warranty", "Delivery"]
+    assert results[0]["score"] == 1.0
+
+
+def test_search_detects_model_mismatch(db_session):
+    add_chunk(db_session, "Old", [1.0, 0.0], model="some-old-model")
+    with pytest.raises(RuntimeError):
+        rag.search_knowledge(db_session, "testshop", "anything")
+
+
+# ---------- search_policies tool tests (Day 4) ----------
+
+def test_search_policies_found(db_session, monkeypatch):
+    monkeypatch.setattr(tools, "search_knowledge", lambda db, business, query: [
+        {"source": "warranty.md", "heading": "Electronics warranty",
+         "text": "6-month warranty", "score": 0.8}
+    ])
+    result = tools.search_policies(db_session, "warranty period")
+    assert result["found"] is True
+    assert result["results"][0]["source"] == "warranty.md"
+
+
+def test_search_policies_not_found(db_session, monkeypatch):
+    monkeypatch.setattr(tools, "search_knowledge", lambda db, business, query: [])
+    result = tools.search_policies(db_session, "pizza recipe")
+    assert result["found"] is False
+
+
+def test_search_policies_rejects_empty_query(db_session):
+    result = tools.search_policies(db_session, "   ")
+    assert result["found"] is False
+    assert "error" in result

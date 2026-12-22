@@ -1,9 +1,9 @@
 import re
 import json
 from sqlalchemy.orm import Session
-
+import os
 from app.models import Order
-
+from app.services.rag import search_knowledge
 ORDER_ID_PATTERN = re.compile(r"^ORD-\d{4}$")
 
 
@@ -65,13 +65,64 @@ ORDER_STATUS_TOOL = {
     },
     "strict": True
 }
-
-TOOLS = [ORDER_STATUS_TOOL]
-TOOL_FUNCTIONS = {
-    "get_order_status": get_order_status,
+SEARCH_POLICIES_TOOL = {
+    "type": "function",
+    "name": "search_policies",
+    "description": (
+        "Search PakShop's official policy documents about returns, refunds, warranty, "
+        "shipping, delivery charges and payments. Use this for any question about rules, "
+        "policies, time limits, charges or payment methods, especially when the answer "
+        "is not in your instructions. Returns the most relevant policy sections with their source file."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": (
+                    "A short search query IN ENGLISH describing what the customer wants to know, "
+                    "for example 'free delivery threshold' or 'warranty period for electronics'."
+                )
+            }
+        },
+        "required": ["query"],
+        "additionalProperties": False
+    },
+    "strict": True
 }
 
+MAX_QUERY_LENGTH = 300
 
+
+def search_policies(db: Session, query: str) -> dict:
+    query = str(query).strip()
+    if not query or len(query) > MAX_QUERY_LENGTH:
+        return {"found": False, "error": "Please provide a short search query."}
+
+    business = os.getenv("BUSINESS_NAME", "pakshop")
+    results = search_knowledge(db, business, query)
+
+    if not results:
+        return {"found": False, "message": "No relevant policy found for this question."}
+
+    return {
+        "found": True,
+        "results": [
+            {
+                "source": item["source"],
+                "heading": item["heading"],
+                "text": item["text"],
+                "score": item["score"],
+            }
+            for item in results
+        ],
+    }
+
+TOOLS = [ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL]
+TOOL_FUNCTIONS = {
+    "get_order_status": get_order_status,
+    "search_policies": search_policies,
+}
 def run_tool(name: str, raw_arguments: str, db: Session) -> dict:
     tool_function = TOOL_FUNCTIONS.get(name)
 
