@@ -1,10 +1,15 @@
-import re
 import json
+import os
+import re
+from datetime import date
+
 from sqlalchemy.orm import Session
 
 from app.models import Order
+from app.services.rag import search_knowledge
 
 ORDER_ID_PATTERN = re.compile(r"^ORD-\d{4}$")
+MAX_QUERY_LENGTH = 300
 
 
 def normalize_order_id(raw_order_id: str) -> str:
@@ -41,16 +46,45 @@ def get_order_status(db: Session, order_id: str) -> dict:
     }
 
     if order.delivered_date:
-        result["delivery_days"] = (order.delivered_date - order.order_date).days
+        result["days_from_order_to_delivery"] = (order.delivered_date - order.order_date).days
+        result["days_since_delivery"] = (date.today() - order.delivered_date).days
 
     return result
+
+
+def search_policies(db: Session, query: str) -> dict:
+    query = str(query).strip()
+    if not query or len(query) > MAX_QUERY_LENGTH:
+        return {"found": False, "error": "Please provide a short search query."}
+
+    business = os.getenv("BUSINESS_NAME", "pakshop")
+    results = search_knowledge(db, business, query)
+
+    if not results:
+        return {"found": False, "message": "No relevant policy found for this question."}
+
+    return {
+        "found": True,
+        "results": [
+            {
+                "source": item["source"],
+                "heading": item["heading"],
+                "text": item["text"],
+                "score": item["score"],
+            }
+            for item in results
+        ],
+    }
+
+
 ORDER_STATUS_TOOL = {
     "type": "function",
     "name": "get_order_status",
     "description": (
         "Look up the current status of a PakShop order by its order ID. "
         "Use this whenever the customer asks about a specific order, delivery or shipment. "
-        "Returns the product, status, order date, delivered date and delivery days."
+        "Returns the product, status, order date, delivered date, "
+        "days_from_order_to_delivery and days_since_delivery."
     ),
     "parameters": {
         "type": "object",
@@ -66,9 +100,37 @@ ORDER_STATUS_TOOL = {
     "strict": True
 }
 
-TOOLS = [ORDER_STATUS_TOOL]
+SEARCH_POLICIES_TOOL = {
+    "type": "function",
+    "name": "search_policies",
+    "description": (
+        "Search PakShop's official policy documents about returns, refunds, warranty, "
+        "shipping, delivery charges and payments. Use this for any question about rules, "
+        "policies, time limits, charges or payment methods, especially when the answer "
+        "is not in your instructions. Returns the most relevant policy sections with their source file."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": (
+                    "A short search query IN ENGLISH describing what the customer wants to know, "
+                    "for example 'free delivery threshold' or 'warranty period for electronics'."
+                )
+            }
+        },
+        "required": ["query"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+
+TOOLS = [ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL]
+
 TOOL_FUNCTIONS = {
     "get_order_status": get_order_status,
+    "search_policies": search_policies,
 }
 
 

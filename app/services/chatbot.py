@@ -30,11 +30,13 @@ SYSTEM_PROMPT = load_system_prompt()
 def script_instruction(message):
     if URDU_SCRIPT_PATTERN.search(message):
         return "The customer wrote in Urdu script. Reply in Urdu script."
-    return (
-        "The customer wrote using English (Latin) letters. "
-        "Reply ONLY using English letters. If the message is Roman Urdu, reply in Roman Urdu. "
-        "Never use Urdu script in this reply."
-    )
+    if looks_like_roman_urdu(message):
+        return (
+            "The customer wrote in Roman Urdu (Urdu using English letters). "
+            "Reply in Roman Urdu using English letters. "
+            "Do not reply in English and do not use Urdu script."
+        )
+    return "The customer wrote in English. Reply in English using English letters only."
 
 
 def ensure_script(client, message, answer):
@@ -93,3 +95,14 @@ def generate_response(message, history=None, db=None):
             })
 
     return "Sorry, I could not complete this request right now. Please try again shortly."
+ROMAN_URDU_WORDS = {
+    "hai", "hain", "kya", "kyun", "kaise", "kab", "kahan", "kitna", "kitni", "kitne",
+    "mera", "meri", "mere", "mujhe", "aap", "hum", "nahi", "nai", "karna", "karun",
+    "karen", "raha", "rahi", "gaya", "gayi", "nikla", "chahiye", "wala", "wali",
+    "liye", "bhi", "aur", "ayega", "milega", "sakta", "sakti",
+}
+
+
+def looks_like_roman_urdu(message):
+    words = re.findall(r"[a-zA-Z]+", message.lower())
+    return any(word in ROMAN_URDU_WORDS for word in words)

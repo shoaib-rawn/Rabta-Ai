@@ -563,3 +563,297 @@ def test_job_not_found(client):       # ✅ test_ se shuru
 ---
 
 Chahein to in 20 sawalon ka **quiz** bhi bana sakta hoon, taa ke Sunday ko khud ko test kar sakein. 🎯
+
+============================================
+
+Ye raha Day 3 ka set, Day 1 aur 2 wale format mein. Har sawal ke saath 🏷️ **Skill** ka tag hai, taa ke pata rahe ke wo kis skill ka hissa hai.
+
+Jawab dene ka tareeqa wahi hai: **Kya hai → Kyun zaroori hai → Mere project mein kahan use hua.**
+
+---
+
+## 🏗️ Backend Architecture (Steps 2–3)
+
+### 1. Refactoring kya hai? Kaise pata chala ke kuch toota nahi?
+
+🏷️ **Skill:** Backend, Refactoring
+
+Code ka **dhancha** badalna, lekin us ka **kaam** wahi rakhna. Saboot ye tha ke refactor se pehle bhi tests pass the aur baad mein bhi pass rahe (9 passed). Tests ne **safety net** ka kaam kiya.
+
+### 2. Logic router se nikaal kar service mein kyun daala?
+
+🏷️ **Skill:** Backend, Service layer
+
+Router ka kaam sirf HTTP hai. Logic service mein ho to **website, WhatsApp aur CrewAI**, teeno use bula sakte hain.
+
+```python
+# routers/chat.py — thin router
+@router.post("/chat", response_model=ChatResponse)
+def chat(request: ChatRequest, db: Session = Depends(get_db)):
+    answer = handle_chat(db, request.session_id, request.message)
+    return {"session_id": request.session_id, "answer": answer}
+```
+
+### 3. `handle_chat` ko `ChatRequest` kyun nahi diya?
+
+🏷️ **Skill:** Backend, Decoupling
+
+`ChatRequest` HTTP ki cheez hai. Service sirf saada data leti hai, taa ke koi bhi channel use bula sake:
+
+```python
+handle_chat(db, "+923001234567", "mera order kahan hai?")   # WhatsApp se bhi chal jayega
+```
+
+### 4. CORS kya hai? Kya ye API ko hackers se bachata hai?
+
+🏷️ **Skill:** Backend + Security, CORS
+
+CORS mein **server browser ko batata hai** ke kaunsi doosri websites us ko call kar sakti hain. Lekin ye **sirf browser ka qanoon** hai. `curl` aur Postman ise maante hi nahi. API ki asal hifazat **authentication** se hoti hai.
+
+```python
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], ...)
+```
+
+### 5. Middleware kya hai? Allowed origins `.env` mein kyun rakhe?
+
+🏷️ **Skill:** Backend + DevOps, Middleware aur config
+
+**Middleware** wo code hai jo **har request** par endpoint se pehle aur baad chalta hai, jaise mall ke darwaze ka guard. Origins `.env` mein is liye hain ke local aur production mein alag hote hain, jabke code wahi rehta hai. Ise **12-factor** usool kehte hain: config ko code se alag rakho.
+
+```python
+allowed_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+```
+
+---
+
+## 🗄️ Database (Step 5)
+
+### 6. Seed script kya hai, idempotent ka kya matlab, aur `python -m` kyun?
+
+🏷️ **Skill:** Database, Seeding aur idempotency
+
+- **Seed script** database mein shuruaati ya namoone ka data daalti hai.
+- **Idempotent** ka matlab hai ke 1 baar chalao ya 10 baar, nateeja wahi rahe.
+- `python -m app.seed` file ko package ka hissa maan kar chalata hai, is liye `from app...` wale imports kaam karte hain.
+
+```python
+if db.get(Order, order.id) is None:    # pehle se hai to dobara mat daalo
+    db.add(order)
+```
+
+---
+
+## 📝 Prompt Engineering (Steps 4, 7, 8)
+
+### 7. Achha system prompt kaise likhte hain?
+
+🏷️ **Skill:** LLM, Prompt design
+
+Teen hisse hote hain: **pehchaan** (bot kaun hai), **maloomat** (exact facts), aur **qawaid** (kya karna hai aur kya nahi). Exact numbers likhne se andaze ki gunjaish kam hoti hai, aur evaluation mein check karna aasaan hota hai.
+
+```
+- Fee deadline: within 14 days of the semester start.
+- Never promise fee waivers, deadline extensions or grade changes.
+```
+
+### 8. Confidence calibration kya hai?
+
+🏷️ **Skill:** LLM + NLP, Calibration
+
+AI ka **apne yaqeen ke mutabiq** jawab dena. Maloomat na ho to saaf kahe "mujhe nahi pata" aur insaan ki taraf bhej de. Hamara test ye tha ke library ki timing prompt mein thi hi nahi, to bot ne koi time **ghara nahi.**
+
+### 9. Prompt ke v1, v2, v3 kyun banaye? Purani file edit kyun nahi ki?
+
+🏷️ **Skill:** LLMOps, Prompt versioning
+
+Is ke 3 faide hain: naya version kharab nikle to foran **wapis** ja sakte hain, logs mein pata hota hai ke kaunsa jawab **kis version** se aaya, aur versions ka **muqabla** kar sakte hain.
+
+- `v2`: tool ke qawaid
+- `v3`: script ka rule aur ghari hui tareekhon par pabandi
+
+---
+
+## 🔧 Agentic AI: Tool Calling (Steps 6–8)
+
+### 10. Tool kya hai? Kya AI khud tool chalata hai?
+
+🏷️ **Skill:** Agentic AI, Tools
+
+Tool ek **aam function** hai jise AI istemal karne ke liye **maang** sakta hai. AI sirf **naam aur arguments** batata hai. Function **hamara code** chalata hai, is liye control hamare paas rehta hai.
+
+### 11. Tool schema mein sab se ahem cheez kya hai? `strict: True` kya karta hai?
+
+🏷️ **Skill:** Agentic AI, Tool design
+
+**Description** sab se ahem hai, kyunke AI isi ko parh kar tool bulane ka faisla karta hai. Achhi description batati hai ke tool kya karta hai, kab use karna hai, aur kya wapis deta hai. `strict` guarantee deta hai ke arguments **schema ki shakal** mein honge.
+
+```python
+"description": "Look up the current status of a PakShop order by its order ID. "
+               "Use this whenever the customer asks about a specific order...",
+"strict": True
+```
+
+### 12. Tool calling ka poora flow samjhayein.
+
+🏷️ **Skill:** Agentic AI, Tool loop
+
+```python
+for _ in range(MAX_TOOL_ROUNDS):
+    response = client.responses.create(..., input=input_items, tools=TOOLS)
+    function_calls = [i for i in response.output if i.type == "function_call"]
+
+    if not function_calls:
+        return response.output_text          # AI ka final jawab
+
+    input_items += response.output           # AI ki darkhwast yaad rakho
+    for call in function_calls:
+        result = run_tool(call.name, call.arguments, db)   # HAMARA code chalata hai
+        input_items.append({"type": "function_call_output",
+                            "call_id": call.call_id, "output": json.dumps(result)})
+```
+
+Flow ye hai: sawal + tools bhejo → AI tool maange → hamara code chalaye → result wapis do → AI final jawab de.
+
+### 13. `call_id` kya hai? AI ki darkhwast ko input mein wapis kyun joda?
+
+🏷️ **Skill:** Agentic AI, Tool loop
+
+`call_id` har darkhwast ka **parchi number** hai, jis se pata chalta hai ke kaunsa result kis darkhwast ka hai. Darkhwast wapis is liye jori ke agli call mein AI ko yaad rahe ke **us ne khud** kya manga tha.
+
+### 14. `MAX_TOOL_ROUNDS` kyun rakha?
+
+🏷️ **Skill:** Agentic AI, Safety
+
+Taa ke AI **hamesha ke loop** mein na phans jaye. Har chakkar ek OpenAI call hai, yani waqt aur paisa. **Loop limit** agentic systems ki bunyaadi hifazat hai.
+
+### 15. Tool registry kyun banayi?
+
+🏷️ **Skill:** Agentic AI + Security, Allowlist
+
+AI sirf wahi tool chala sakta hai jo hum ne **khud list mein likha** hai. Koi anjaan naam aaye to error milta hai.
+
+```python
+TOOL_FUNCTIONS = {"get_order_status": get_order_status}
+tool_function = TOOL_FUNCTIONS.get(name)   # "delete_all_orders" → None → error
+```
+
+### 16. Tool mein error `raise` ki jagah `return` kyun kiya?
+
+🏷️ **Skill:** Agentic AI, Error handling
+
+`raise` karte to poori request **500** de kar mar jati. Error ko **data** ki tarah wapis dene se AI customer ko shaistagi se samjha deta hai.
+
+```python
+return {"found": False, "error": "No order found with ID ORD-9999."}
+```
+
+---
+
+## 🔒 Security (Step 6)
+
+### 17. Data minimization kya hai? `strict` hote hue bhi arguments ki validation kyun ki?
+
+🏷️ **Skill:** Security, Defense in depth
+
+- **Data minimization:** tool utna hi bataye jitni zaroorat hai. Hum ne `customer_name` wapis nahi diya.
+- **Validation:** `strict` sirf **shakal** ki guarantee deta hai, **sahi value** ki nahi. `"hello"` bhi text hai. **AI ka output bhi untrusted input hai.**
+
+```python
+ORDER_ID_PATTERN = re.compile(r"^ORD-\d{4}$")
+if not ORDER_ID_PATTERN.match(normalized_id):
+    return {"found": False, "error": "Invalid order ID format..."}
+```
+
+---
+
+## 🗣️ NLP (Step 8)
+
+### 18. Roman Urdu sawal ka jawab Urdu script mein kyun aa raha tha? Kaise hal kiya?
+
+🏷️ **Skill:** NLP, Script identification aur code-switching
+
+AI ke liye Roman Urdu aur Urdu "ek hi zubaan" hain, sirf script alag hai, is liye wo Urdu script chun leta tha. Hal ye tha ke script **code se pakki** pehchani, kyunke Urdu ke huroof ka apna Unicode range hota hai, aur har request ke saath saaf hukam diya.
+
+```python
+URDU_SCRIPT_PATTERN = re.compile(r"[\u0600-\u06FF...]")
+# "mera order kahan hai?"  → koi match nahi → "Reply ONLY using English letters"
+```
+
+**Script identification** aur **language identification** alag cheezen hain. Zubaan ek ho sakti hai aur script alag.
+
+---
+
+## 📊 LLMOps aur Testing (Steps 8–9)
+
+### 19. Output validation kya hai? Input aur output guardrail mein kya farq hai?
+
+🏷️ **Skill:** LLMOps, Guardrails
+
+**Output validation** ka matlab hai AI ka jawab aane ke **baad** code se check karna, aur ghalat ho to theek karwana.
+
+- **Input guardrail:** Pydantic, tool ke arguments ki validation
+- **Output guardrail:** `ensure_script`
+
+```python
+if not customer_used_urdu_script and answer_has_urdu_script:
+    # sirf tab extra call: "isay Roman Urdu mein dobara likho"
+```
+
+### 20. Regression testing kya hai? 15 tests pass the, phir eval cases kyun banaye?
+
+🏷️ **Skill:** LLMOps + Testing, Evaluation
+
+**Regression testing** naya kaam karne ke baad **purani cheezon ko dobara check** karna hai. pytest mein AI **mock** hai, is liye wo asli AI ka bartao check nahi karta. Script wala masla sirf asli AI ke saath nazar aaya tha. Is liye **har mili hui ghalti ko evaluation case** bana diya:
+
+```json
+{
+  "id": "no_order_id",
+  "message": "mera order kahan hai?",
+  "expect_tool_call": false,
+  "expected": "Asks the customer for the order ID"
+}
+```
+
+`expect_tool_call` se **tool-call accuracy** check hoti hai: AI ne tool sahi waqt par bulaya ya nahi.
+
+---
+
+## 🚀 Pro Level Extra
+
+1. **Tareekhon ka hisaab code mein kyun?** 🏷️ LLMOps
+   AI ne "23–27 December" ka wada kiya tha, jabke 26 aur 27 weekend hain aur 25 ko chhutti hai. LLM tareekhon ke hisaab mein bharosemand nahi. **Facts aur hisaab code karega, zubaan AI.**
+
+2. **History contamination kya hai?** 🏷️ LLM
+   AI pichli baat-cheet ke **andaaz ki naqal** karta hai. Purane session mein jawab Urdu script mein the, to naye jawab bhi Urdu script mein aate rahe. Isi liye fix ke baad **naye session** se test kiya.
+
+3. **`generate_response` mein `db` add karne se tests kyun toote?** 🏷️ Testing
+   Mock ka **signature** asli function se match hona chahiye. Asli function `db` leta hai, to nakli ko bhi lena hoga.
+
+4. **Abhi ke design ki kamzori kya hai?** 🏷️ Architecture
+   Saare tools **har business** ko jate hain, yahan tak ke university ko bhi order wala tool mil jata hai. Behtar design **per-business tools aur prompts** ka hai.
+
+5. **Tool wale ek sawal ka kharcha kitna hai?** 🏷️ LLMOps
+   Kam az kam **2 OpenAI calls**: ek darkhwast ke liye aur ek final jawab ke liye. Script ki ghalti ho to ek aur. Isi liye extra call **sirf ghalti par** hoti hai, aur Day 9 par har call ka cost log karenge.
+
+6. **Achhe Pull Request mein kya hota hai?** 🏷️ DevOps
+   **Kya** badla, **kyun** badla, **kaise test** kiya, aur **kya kamzoriyan** baqi hain. Merge ke tareeqe teen hain: merge commit (saare commits), squash (sab ek commit), aur rebase (seedhi line).
+
+---
+
+# 📌 Day 3 mein kaunsi skills seekhin
+
+| Skill                           | Kya seekha                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| 🏗️ **Backend**                  | Refactoring, service layer, thin router, decoupling, CORS, middleware                    |
+| 🗄️ **Database**                 | Naya model, seed script, idempotency                                                     |
+| 📝 **LLM / Prompt Engineering** | Prompt ka dhancha, confidence calibration, versioning v1 → v3                            |
+| 🔧 **Agentic AI** ⭐            | Tool design, schema, tool loop, `call_id`, registry (allowlist), loop limit, tool errors |
+| 🔒 **Security**                 | Data minimization, AI ke arguments ki validation, defense in depth                       |
+| 🗣️ **NLP** ⭐                   | Script identification, code-switching, Roman Urdu vs Urdu                                |
+| 📊 **LLMOps** ⭐                | Output guardrails, regression testing, evaluation cases, tool-call accuracy              |
+| 🧪 **Testing**                  | Mock signatures, deterministic tool tests, security tests                                |
+| 🌿 **DevOps**                   | Branches, chhote commits, Pull Request, merge                                            |
+
+⭐ wali teeno skills (**Agentic AI, NLP, LLMOps**) aap ki CDGAI internship ke liye sab se qeemti hain.
+
+---

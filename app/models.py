@@ -56,3 +56,16 @@ class Order(Base):
     status = Column(String(20), nullable=False)
     order_date = Column(Date, nullable=False)
     delivered_date = Column(Date, nullable=True)
+
+    
+class KnowledgeChunk(Base):
+    __tablename__ = "knowledge_chunks"
+
+    id = Column(Integer, primary_key=True)
+    business = Column(String(50), nullable=False, index=True)
+    source = Column(String(200), nullable=False)
+    heading = Column(String(200), nullable=False)
+    text = Column(Text, nullable=False)
+    embedding = Column(Text, nullable=False)
+    embedding_model = Column(String(200), nullable=False)
+    created_at = Column(DateTime, server_default=func.now())

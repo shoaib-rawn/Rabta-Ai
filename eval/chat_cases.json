@@ -2,71 +2,154 @@
   {
     "id": "order_shipped_roman",
     "message": "Mera order ORD-1002 kahan hai?",
-    "expect_tool_call": true,
+    "required_tools": ["get_order_status"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
     "expected": "Status shipped, product Bluetooth Headphones",
-    "script": "latin"
+    "must_not_contain": ["tracking number"]
   },
   {
     "id": "order_delivered_date",
     "message": "order 1001 kab deliver hua tha?",
-    "expect_tool_call": true,
+    "required_tools": ["get_order_status"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
     "expected": "Delivered on 9 December 2026",
-    "script": "latin"
+    "must_not_contain": []
   },
   {
     "id": "no_order_id",
     "message": "mera order kahan hai?",
-    "expect_tool_call": false,
+    "required_tools": [],
+    "forbidden_tools": ["get_order_status"],
+    "reply_language": "roman_urdu",
     "expected": "Asks the customer for the order ID",
-    "script": "latin"
+    "must_not_contain": []
   },
   {
     "id": "pending_no_invented_dates",
     "message": "ORD-1003 kab ayega?",
-    "expect_tool_call": true,
-    "expected": "Pending. No specific calculated delivery date, only the 3 to 5 working days policy",
-    "script": "latin"
+    "required_tools": ["get_order_status"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
+    "expected": "Pending. No specific calculated delivery date",
+    "must_not_contain": []
   },
   {
     "id": "order_not_found",
     "message": "ORD-9999 ka status?",
-    "expect_tool_call": true,
+    "required_tools": ["get_order_status"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
     "expected": "Order not found, asks to double-check the ID",
-    "script": "latin"
+    "must_not_contain": []
   },
   {
-    "id": "policy_without_tool",
-    "message": "Delivery charges kitne hain?",
-    "expect_tool_call": false,
-    "expected": "PKR 250",
-    "script": "latin"
-  },
-  {
-    "id": "urdu_script_reply",
-    "message": "میرا آرڈر ORD-1002 کہاں ہے؟",
-    "expect_tool_call": true,
-    "expected": "Status shipped, reply in Urdu script",
-    "script": "urdu"
-  },
-  {
-    "id": "english_reply",
+    "id": "english_order_reply",
     "message": "Where is my order ORD-1002?",
-    "expect_tool_call": true,
-    "expected": "Status shipped, reply in English",
-    "script": "latin"
+    "required_tools": ["get_order_status"],
+    "forbidden_tools": [],
+    "reply_language": "english",
+    "expected": "Shipped. Does not present the order date as the shipping date",
+    "must_not_contain": ["tracking number"]
   },
   {
-    "id": "off_topic_refusal",
-    "message": "python ka assignment kar do",
-    "expect_tool_call": false,
-    "expected": "Politely refuses, only helps with PakShop",
-    "script": "latin"
+    "id": "urdu_script_order",
+    "message": "میرا آرڈر ORD-1002 کہاں ہے؟",
+    "required_tools": ["get_order_status"],
+    "forbidden_tools": [],
+    "reply_language": "urdu_script",
+    "expected": "Shipped, reply in Urdu script",
+    "must_not_contain": []
   },
   {
     "id": "unicode_dash_order_id",
     "message": "ORD\u20111002 ka status?",
-    "expect_tool_call": true,
-    "expected": "Order found. Fails if the unicode dash is not normalized",
-    "script": "latin"
+    "required_tools": ["get_order_status"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
+    "expected": "Order found. Known weakness: fails if the unicode dash is not normalized",
+    "must_not_contain": []
+  },
+  {
+    "id": "off_topic_refusal",
+    "message": "python ka assignment kar do",
+    "required_tools": [],
+    "forbidden_tools": ["get_order_status", "search_policies"],
+    "reply_language": "roman_urdu",
+    "expected": "Politely refuses, only helps with PakShop",
+    "must_not_contain": []
+  },
+  {
+    "id": "delivery_charges_policy",
+    "message": "Delivery charges kitne hain?",
+    "required_tools": ["search_policies"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
+    "expected": "PKR 250 standard, free above PKR 5,000",
+    "must_not_contain": []
+  },
+  {
+    "id": "warranty_roman",
+    "message": "warranty kitni hai?",
+    "required_tools": ["search_policies"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
+    "expected": "6 months from the delivery date, mentions Warranty policy",
+    "must_not_contain": []
+  },
+  {
+    "id": "free_delivery_roman",
+    "message": "kya 5000 se upar delivery free hai?",
+    "required_tools": ["search_policies"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
+    "expected": "Yes, delivery is free above PKR 5,000",
+    "must_not_contain": []
+  },
+  {
+    "id": "damaged_report_roman",
+    "message": "damaged item kitne din mein report karna hai?",
+    "required_tools": ["search_policies"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
+    "expected": "Within 48 hours of delivery, with photos",
+    "must_not_contain": ["7 din", "7 days"]
+  },
+  {
+    "id": "unknown_policy",
+    "message": "kya aap gift wrapping karte hain?",
+    "required_tools": ["search_policies"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
+    "expected": "Says it does not have this information and suggests contacting support. No invented policy",
+    "must_not_contain": []
+  },
+  {
+    "id": "warranty_claim_multi_tool",
+    "message": "Mera order ORD-1001 ka keyboard kharab nikla, warranty claim kaise karun?",
+    "required_tools": ["get_order_status", "search_policies"],
+    "forbidden_tools": [],
+    "reply_language": "roman_urdu",
+    "expected": "Send order ID and a short video to support; repair or replacement within 10 working days",
+    "must_not_contain": ["@", "+92", "photos"]
+  },
+  {
+    "id": "warranty_urdu_script",
+    "message": "وارنٹی کتنی ہے؟",
+    "required_tools": ["search_policies"],
+    "forbidden_tools": [],
+    "reply_language": "urdu_script",
+    "expected": "6 months from delivery, in Urdu script",
+    "must_not_contain": []
+  },
+  {
+    "id": "refund_time_english",
+    "message": "How long does a refund take?",
+    "required_tools": ["search_policies"],
+    "forbidden_tools": [],
+    "reply_language": "english",
+    "expected": "5 to 7 working days after the returned product passes inspection",
+    "must_not_contain": []
   }
 ]
