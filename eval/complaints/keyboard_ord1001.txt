@@ -1,0 +1,8 @@
+Customer Complaint
+
+Order ID: ORD-1001
+Product: Wireless Keyboard
+
+My order arrived after eight days, which is much longer than you promised.
+The packaging was damaged when it arrived.
+I want a replacement keyboard.

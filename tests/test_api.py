@@ -185,7 +185,9 @@ def test_tool_finds_order(db_session):
     assert result["days_since_delivery"] >= 0
     assert "customer_name" not in result
     assert result["working_days_from_order_to_delivery"] == 6
-
+    assert result["damage_report_window_open"] is False
+    assert result["return_window_open"] is False
+    
 def test_tool_unknown_order(db_session):
     result = get_order_status(db_session, "ORD-9999")
     assert result["found"] is False

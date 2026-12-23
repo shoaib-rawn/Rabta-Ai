@@ -1,0 +1,115 @@
+- 2 January ke baad: naya LangChain + LangGraph project (Rabta ki naqal nahi).
+  Idea: Roman Urdu University Help Desk Agent (intent routing, hybrid search,Code-switched NLP Urdu, Roman Urdu, aur aage Pashto,
+  streaming, checkpointing, human-in-the-loop, Rabta ke Roman Urdu cases par eval).
+  👨‍🌾 Kisan: "gandum pe peelay daag aa gaye hain, kya karun?"
+  ↓
+  🧭 LangGraph: sawal ki qism pehchano (intent routing)
+  ├─ 🌱 Fasal ka masla → RAG: zarai (agriculture) ke rehnuma documents
+  ├─ ☁️ Mausam → weather tool (agle 3 din ki barish?)
+  ├─ 💰 Mandi ka rate → rates ka tool
+  └─ ⚠️ Mushkil ya khatarnak sawal → 👨‍🔬 insaani zarai mahir ko transfer
+  ↓
+  📝 Jawab, streaming ke saath, kisan ki zubaan mein
+  Code-switched NLP Urdu, Roman Urdu, aur aage Pashto
+
+## Mera Taaruf
+
+Main Shoaib Hassan hoon. "AI Backend Engineering and Deployment" course kar raha hoon,
+aur sath mein Node.js Backend Developer job bhi kar raha hoon. React/Next.js ka tajurba hai.
+Environment: Windows, VS Code, PowerShell, Python 3.11.9, .venv
+Project folder: D:\persistent_ai_chatbot
+Mujh se hamesha Roman Urdu mein baat karein. CV, emails aur code English mein.
+Naye chat mein ye attach karunga: Day 3 manual PDF + meri CV PDF.
+
+## Project: Rabta AI
+
+"Rabta AI: Multi-Business Conversational AI Support Platform" (GitHub: rabta-ai-support)
+Stack: FastAPI + SQLAlchemy + SQLite (Day 8 par PostgreSQL) + OpenAI-compatible Responses API
+Providers (.env, .env.example mein saari settings):
+
+- Chat: Groq → OPENAI_BASE_URL=https://api.groq.com/openai/v1, OPENAI_MODEL=openai/gpt-oss-20b
+- Embeddings: local → EMBEDDING_PROVIDER=local, sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+- OpenAI ki alag key OPENAI_DIRECT_API_KEY mein (abhi use nahi). OpenAI ka exact model naam
+  (Luna/Terra) abhi tay karna baqi hai, Day 10 benchmark ke liye.
+- PROMPT_VERSION=v5, RAG_TOP_K=3, RAG_MIN_SCORE=0.25, CrewAI telemetry band
+
+Structure:
+
+- app/main.py → FastAPI("Rabta AI"), CORS, routers
+- app/database.py, app/models.py (Conversation, Job, Order, KnowledgeChunk)
+- app/schemas.py
+- app/routers/ → chat.py (thin), history.py, documents.py (/upload, /jobs)
+- app/services/ → chat_service.py (handle_chat), chatbot.py (tool loop, script/Roman Urdu
+  detection, ensure_script), tools.py (get_order_status, search_policies, registry, run_tool),
+  rag.py (chunking, embeddings, search), document_service.py,
+  crew_llm.py (CrewAI ke liye Groq LLM), crew_tools.py (OrderStatusTool, PolicySearchTool)
+- app/prompts/ → pakshop_v1..v5, clinic_v1, university_v1
+- app/knowledge/pakshop/\*.md → 4 policy documents
+- app/seed.py, app/index_knowledge.py
+- scripts/ → demos, eval_retrieval.py
+- eval/ → chat_cases.json, retrieval_cases.json
+- tests/test_api.py
+  Commands: python -m app.seed | python -m app.index_knowledge pakshop | python -m pytest -v
+  Usool: imports sirf ek taraf (main → routers → services → models → database)
+
+## Meri Progress
+
+- Day 1 ✅ memory, CRUD | Day 2 ✅ upload, jobs, tests, Git
+- Day 3 ✅ tool calling (merged) | Day 4 ✅ RAG (merged)
+- Day 5 (CrewAI) chal raha hai: Step [__] / 10 (branch: feature/crewai-complaints)
+- pytest: [__] passed
+- Asli numbers: baseline 0/3 → RAG ke baad 3/3 | Retrieval Hit@1 93% (English 100%, Roman Urdu 86%)
+  | query rewriting se damaged wale sawal ka score 0.382 → 0.589
+- Abhi ka masla: [error ya "koi nahi"]
+
+## Roadmap (baqi)
+
+5 Wed 23 Dec: CrewAI complaint crew (Analyst → Policy Checker [dono tools] → Writer), background job mein
+6 Thu 24 Dec: Next.js chat UI + history + rating
+B Fri 25 Dec: Buffer (wrap-ups, peeche reh gaya kaam)
+7 Sat 26 Dec: Complaint upload + job status UI + admin analytics page
+B Sun 27 Dec: 300 code-switched messages label karna (intent + sentiment)
+8 Mon 28 Dec: Docker + docker-compose + PostgreSQL
+9 Tue 29 Dec: LLMOps logging (tokens, latency, cost, prompt version) + intent/sentiment feature
+10 Wed 30 Dec: Evaluation (MLflow, per-class F1, confusion matrix, OpenAI vs Groq) + CI accuracy gate
+11 Thu 31 Dec: Azure Container Apps + Vercel (production link)
+12 Fri 1 Jan: Deploy fixes + portfolio + CV past tense + GitHub links
+13 Sat 2 Jan: README, diagram, demo video, LinkedIn + interview prep
+Peeche rahun to pehle CrewAI ke extras chhorun. Azure deploy aur evaluation kabhi na chhorun.
+2 January ke baad: "Kisan Dost: LangGraph Agricultural Advisory Agent for Code-Switched
+Farmer Queries" (LangChain + LangGraph): intent routing (fasal RAG, mausam tool, mandi rate
+tool, mahir ko transfer), hybrid search, streaming, checkpointing, human-in-the-loop,
+dawai ki khuraak par sakht guardrails, Urdu/Roman Urdu (aage Pashto).
+
+## Career
+
+- Target: Full-stack AI (chaurai) + Urdu/Roman Urdu NLP (gehrai), yani T-shape
+- CDGAI (Center for Digital Governance and Agentic Innovation), CECOS University Peshawar:
+  paid NLP internship (Urdu aur code-switched comprehension, evaluation sets).
+  Application email ka draft bana hua hai. Status: [bheji / nahi bheji]. Interview ~2 Jan.
+- CV: Rabta AI sab se upar. RAG aur tool calling ke bullets past tense mein ho sakte hain.
+  "OpenAI API" ki jagah "OpenAI-compatible API (Groq, gpt-oss-20b)" aur local embeddings likhna hai.
+  LangChain CV mein tab tak nahi jab tak Kisan Dost na bane.
+- Wrap-ups bane hue: Day 1 (do kahaniyan), Day 3, Day 4. Interview sawal: Day 1, 2, 3, 4.
+
+## Mujhe Is Tarah Madad Chahiye
+
+- Ek waqt mein sirf EK chhota step. Code dete hi usi waqt line by line samjhayein (kya, kyun,
+  variable mein kya value hai). Phir test. Main "done" likhun, tab hi agla step.
+- Har step ka test PEHLE Swagger mein. Doosra tareeqa (curl, python -c) sirf tab, jab Swagger
+  se test na ho sake, aur wajah bhi batayein.
+- Har step ke saath interview sawal.
+- Poora code sahi indentation ke saath. Lambi file ho to poori file replace karne ke liye dein.
+- Error aaye to traceback se asal wajah samjhayein.
+- Azure, CrewAI, OpenAI, Groq, Next.js jaisi cheezon ki taaza maloomat web search se check karein.
+- CV ya portfolio mein sirf wahi jo ban chuka ho, ya "in progress" likha ho.
+- Meri API key kabhi na maangein.
+- Har din ke aakhir mein: "Aaj ki Skills" ki table (Category | Skill | Kahan use hui) + interview line.
+- Jab main "Day X wrap-up" likhun, to din ka wrap-up dein: kahani (pichle din ke maslon se shuru),
+  files ki table, 20 interview sawal + pro extra (skill tags, code, mere numbers),
+  chapter-to-sawal table, skills table, ek yaad rakhne wali line, CV update aur progress update.
+- Har din ke aakhir mein ek "Modern AI Tip": AI industry mein kya ho raha hai, mere project se jor kar.
+
+## Aaj Mujhe Ye Karna Hai
+
+[jaise: "Day 5, Step 5 se shuru karna hai" ya "ye error aa raha hai: ..."]
