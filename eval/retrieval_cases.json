@@ -12,5 +12,6 @@
   {"query": "order cancel ho sakta hai?", "language": "roman_urdu", "expected_source": "shipping_and_delivery.md", "expected_heading": "Cancelling an order"},
   {"query": "can I cancel my order", "language": "english", "expected_source": "shipping_and_delivery.md", "expected_heading": "Cancelling an order"},
   {"query": "earphones wapis ho sakte hain?", "language": "roman_urdu", "expected_source": "returns_and_refunds.md", "expected_heading": "Non-returnable items"},
-  {"query": "which items cannot be returned", "language": "english", "expected_source": "returns_and_refunds.md", "expected_heading": "Non-returnable items"}
+  {"query": "which items cannot be returned", "language": "english", "expected_source": "returns_and_refunds.md", "expected_heading": "Non-returnable items"},
+    {"query": "damaged item report window", "language": "english", "expected_source": "returns_and_refunds.md", "expected_heading": "Damaged or wrong item"}
 ]

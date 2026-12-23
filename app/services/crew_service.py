@@ -1,3 +1,5 @@
+import os
+
 from crewai import Agent, Crew, Process, Task
 
 from app.services.chatbot import URDU_SCRIPT_PATTERN, looks_like_roman_urdu
@@ -5,6 +7,7 @@ from app.services.crew_llm import get_crew_llm
 from app.services.crew_tools import OrderStatusTool, PolicySearchTool
 
 MAX_AGENT_ITERATIONS = 5
+CREW_MAX_RPM = int(os.getenv("CREW_MAX_RPM", "20"))
 
 
 def detect_reply_language(text):
@@ -15,7 +18,7 @@ def detect_reply_language(text):
     return "English"
 
 
-def build_complaint_crew():
+def build_complaint_crew(task_callback=None, verbose=True):
     llm = get_crew_llm()
 
     analyst = Agent(
@@ -29,7 +32,7 @@ def build_complaint_crew():
         tools=[],
         allow_delegation=False,
         max_iter=MAX_AGENT_ITERATIONS,
-        verbose=True,
+        verbose=verbose,
     )
 
     checker = Agent(
@@ -43,7 +46,7 @@ def build_complaint_crew():
         tools=[OrderStatusTool(), PolicySearchTool()],
         allow_delegation=False,
         max_iter=MAX_AGENT_ITERATIONS,
-        verbose=True,
+        verbose=verbose,
     )
 
     writer = Agent(
@@ -57,7 +60,7 @@ def build_complaint_crew():
         tools=[],
         allow_delegation=False,
         max_iter=MAX_AGENT_ITERATIONS,
-        verbose=True,
+        verbose=verbose,
     )
 
     analyze_task = Task(
@@ -93,7 +96,7 @@ def build_complaint_crew():
             "damage_report_window_open is false but the complaint does not say when the customer "
             "first reported the problem, choose UNCLEAR.\n"
             "- Choose CUSTOMER DOES NOT QUALIFY only when the facts clearly prove it.\n"
-                        "- Never suggest refunds, discounts, vouchers or any compensation that is not "
+            "- Never suggest refunds, discounts, vouchers or any compensation that is not "
             "written in the policy results.\n"
             "Use only the fields returned by get_order_status. Never calculate days or dates yourself.\n"
             "Cite only source files that search_policies actually returned for that issue."
@@ -139,5 +142,7 @@ def build_complaint_crew():
         agents=[analyst, checker, writer],
         tasks=[analyze_task, check_task, write_task],
         process=Process.sequential,
-        verbose=True,
+        task_callback=task_callback,
+        max_rpm=CREW_MAX_RPM,
+        verbose=verbose,
     )

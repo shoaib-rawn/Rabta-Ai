@@ -2,6 +2,8 @@ import json
 from datetime import date
 from pathlib import Path
 import pytest
+from scripts.eval_complaints import finding_ok
+from app.routers import complaints
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -16,7 +18,8 @@ from app.services.rag import chunk_markdown, cosine_similarity, split_long_text
 from app.services.tools import get_order_status, run_tool
 from app.services import chat_service, crew_service, crew_tools, rag, tools
 from app.services.tools import count_working_days, get_order_status, run_tool
-
+from app.models import Job, KnowledgeChunk, Order
+from app.services.guardrails import review_draft
 # ---------- Fixtures ----------
 
 @pytest.fixture
@@ -187,7 +190,7 @@ def test_tool_finds_order(db_session):
     assert result["working_days_from_order_to_delivery"] == 6
     assert result["damage_report_window_open"] is False
     assert result["return_window_open"] is False
-    
+
 def test_tool_unknown_order(db_session):
     result = get_order_status(db_session, "ORD-9999")
     assert result["found"] is False
@@ -307,6 +310,10 @@ def test_eval_case_files_are_valid():
     retrieval_cases = json.loads((EVAL_DIR / "retrieval_cases.json").read_text(encoding="utf-8"))
     for case in retrieval_cases:
         assert {"query", "language", "expected_source", "expected_heading"} <= case.keys()
+    complaint_cases = json.loads((EVAL_DIR / "complaint_cases.json").read_text(encoding="utf-8"))
+    for case in complaint_cases:
+        assert {"id", "complaint_text", "expected_order_id", "findings",
+                "reply_language", "draft_must_not_contain", "draft_must_contain_any"} <= case.keys()
 def test_crew_order_tool_reuses_safe_tool(db_session, monkeypatch):
     monkeypatch.setattr(crew_tools, "SessionLocal", lambda: db_session)
     result = json.loads(crew_tools.OrderStatusTool().run(order_id="ord-1001"))
@@ -331,3 +338,86 @@ def test_complaint_crew_least_privilege():
     assert analyst.tools == []
     assert writer.tools == []
     assert {tool.name for tool in checker.tools} == {"get_order_status", "search_policies"}
+def test_submit_complaint_creates_job(client, monkeypatch):
+    received = {}
+    monkeypatch.setattr(
+        complaints, "process_complaint_job",
+        lambda job_id, text: received.update(job_id=job_id, text=text)
+    )
+
+    response = client.post("/complaints", json={"complaint_text": "My order ORD-1001 arrived late."})
+    assert response.status_code == 202
+
+    job_id = response.json()["job_id"]
+    assert received["job_id"] == job_id
+
+    job = client.get(f"/jobs/{job_id}").json()
+    assert job["status"] == "pending"
+
+
+def test_complaint_too_short(client):
+    response = client.post("/complaints", json={"complaint_text": "bad"})
+    assert response.status_code == 422
+
+
+
+
+def test_tool_returns_result_for_undelivered_order(db_session):
+    db_session.add(Order(
+        id="ORD-2002", customer_name="Sara", product="Bluetooth Headphones",
+        status="shipped", order_date=date(2026, 12, 15), delivered_date=None
+    ))
+    db_session.commit()
+
+    result = get_order_status(db_session, "ORD-2002")
+
+    assert result is not None
+    assert result["status"] == "shipped"
+    assert "days_since_delivery" not in result
+def test_review_draft_flags_risky_promises():
+    flags = review_draft("We will refund you shortly. Email support@pakshop.com. Kripya wait karein.")
+    assert "promises compensation" in flags
+    assert "mentions an unstated timeline" in flags
+    assert "contains contact details" in flags
+    assert "contains a Hindi word in an Urdu reply" in flags
+
+
+def test_review_draft_allows_clean_reply():
+    assert review_draft("We are sorry for the delay. Our support team will review your case.") == []
+
+
+def test_approval_flow(client, monkeypatch):
+    monkeypatch.setattr(complaints, "process_complaint_job", lambda job_id, text: None)
+    job_id = client.post(
+        "/complaints", json={"complaint_text": "My order ORD-1001 arrived late."}
+    ).json()["job_id"]
+
+    early = client.post(f"/complaints/{job_id}/approve", json={"reviewer_name": "Shoaib"})
+    assert early.status_code == 409
+
+    db = next(app.dependency_overrides[get_db]())
+    job = db.get(Job, job_id)
+    job.status = "awaiting_approval"
+    job.result = json.dumps({"draft_reply": "Sorry for the delay.", "review_flags": []})
+    db.commit()
+    db.close()
+
+    approved = client.post(
+        f"/complaints/{job_id}/approve",
+        json={"reviewer_name": "Shoaib", "edited_reply": "We are sorry for the delay."},
+    )
+    assert approved.status_code == 200
+    assert approved.json()["final_reply"] == "We are sorry for the delay."
+
+    again = client.post(f"/complaints/{job_id}/approve", json={"reviewer_name": "Shoaib"})
+    assert again.status_code == 409
+
+def test_finding_ok_matches_label_on_same_line():
+    text = (
+        "FINDINGS:\n"
+        "- Late delivery: POLICY BROKEN BY PAKSHOP - 6 working days\n"
+        "- Damaged packaging: UNCLEAR - window closed"
+    )
+    assert finding_ok(text, ["deliver"], "POLICY BROKEN BY PAKSHOP")
+    assert finding_ok(text, ["damag"], "UNCLEAR")
+    assert not finding_ok(text, ["damag"], "POLICY BROKEN BY PAKSHOP")

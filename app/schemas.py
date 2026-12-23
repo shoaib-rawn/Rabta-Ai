@@ -36,3 +36,10 @@ class ConversationResponse(BaseModel):
     )
 class RatingRequest(BaseModel):
     rating: int = Field(ge=1, le=5)
+
+class ComplaintRequest(BaseModel):
+    complaint_text: str = Field(min_length=10, max_length=5000)
+class ApprovalRequest(BaseModel):
+    reviewer_name: str = Field(min_length=2, max_length=100)
+    edited_reply: str | None = Field(default=None, max_length=2000)
+    acknowledge_flags: bool = False

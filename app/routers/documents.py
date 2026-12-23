@@ -1,5 +1,5 @@
 from uuid import uuid4
-
+import json
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -73,8 +73,9 @@ def get_job(job_id: str, db: Session = Depends(get_db)):
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    return {
-        "job_id": job.id,
-        "status": job.status,
-        "result": job.result
-    }
+    try:
+        result = json.loads(job.result) if job.result else None
+    except json.JSONDecodeError:
+        result = job.result
+
+    return {"job_id": job.id, "status": job.status, "result": result}
