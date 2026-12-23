@@ -3,7 +3,7 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from app.routers import chat, complaints, documents, history
 from app.database import Base, engine
 from app import models
 from app.routers import chat, history, documents
@@ -31,7 +31,7 @@ app.add_middleware(
 app.include_router(chat.router)
 app.include_router(history.router)
 app.include_router(documents.router)
-
+app.include_router(complaints.router)
 
 @app.get("/")
 def home():
