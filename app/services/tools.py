@@ -2,7 +2,7 @@ import json
 import os
 import re
 from datetime import date
-
+from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.models import Order
@@ -11,6 +11,16 @@ from app.services.rag import search_knowledge
 ORDER_ID_PATTERN = re.compile(r"^ORD-\d{4}$")
 MAX_QUERY_LENGTH = 300
 
+def count_working_days(start, end):
+    """Counts Monday to Friday days after start, up to and including end.
+    Public holidays are not excluded."""
+    days = 0
+    current = start
+    while current < end:
+        current += timedelta(days=1)
+        if current.weekday() < 5:
+            days += 1
+    return days
 
 def normalize_order_id(raw_order_id: str) -> str:
     order_id = str(raw_order_id).strip().upper()
@@ -48,7 +58,12 @@ def get_order_status(db: Session, order_id: str) -> dict:
     if order.delivered_date:
         result["days_from_order_to_delivery"] = (order.delivered_date - order.order_date).days
         result["days_since_delivery"] = (date.today() - order.delivered_date).days
-
+    if order.delivered_date:
+        result["days_from_order_to_delivery"] = (order.delivered_date - order.order_date).days
+        result["working_days_from_order_to_delivery"] = count_working_days(
+            order.order_date, order.delivered_date
+        )
+        result["days_since_delivery"] = (date.today() - order.delivered_date).days
     return result
 
 
@@ -84,7 +99,7 @@ ORDER_STATUS_TOOL = {
         "Look up the current status of a PakShop order by its order ID. "
         "Use this whenever the customer asks about a specific order, delivery or shipment. "
         "Returns the product, status, order date, delivered date, "
-        "days_from_order_to_delivery and days_since_delivery."
+        "days_from_order_to_delivery, working_days_from_order_to_delivery and days_since_delivery."
     ),
     "parameters": {
         "type": "object",

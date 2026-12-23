@@ -14,7 +14,8 @@ from app.services import chat_service, rag, tools
 from app.services.chatbot import script_instruction
 from app.services.rag import chunk_markdown, cosine_similarity, split_long_text
 from app.services.tools import get_order_status, run_tool
-
+from app.services import chat_service, crew_service, crew_tools, rag, tools
+from app.services.tools import count_working_days, get_order_status, run_tool
 
 # ---------- Fixtures ----------
 
@@ -183,7 +184,7 @@ def test_tool_finds_order(db_session):
     assert result["days_from_order_to_delivery"] == 8
     assert result["days_since_delivery"] >= 0
     assert "customer_name" not in result
-
+    assert result["working_days_from_order_to_delivery"] == 6
 
 def test_tool_unknown_order(db_session):
     result = get_order_status(db_session, "ORD-9999")
@@ -310,3 +311,21 @@ def test_crew_order_tool_reuses_safe_tool(db_session, monkeypatch):
     assert result["found"] is True
     assert result["order_id"] == "ORD-1001"
     assert "customer_name" not in result
+def test_count_working_days():
+    assert count_working_days(date(2026, 12, 1), date(2026, 12, 9)) == 6
+    assert count_working_days(date(2026, 12, 4), date(2026, 12, 7)) == 1
+
+
+def test_detect_reply_language():
+    assert crew_service.detect_reply_language("The order arrived late.") == "English"
+    assert crew_service.detect_reply_language("mera order late aya hai").startswith("Roman Urdu")
+    assert crew_service.detect_reply_language("میرا آرڈر دیر سے آیا") == "Urdu script"
+
+
+def test_complaint_crew_least_privilege():
+    crew = crew_service.build_complaint_crew()
+    analyst, checker, writer = crew.agents
+    assert len(crew.tasks) == 3
+    assert analyst.tools == []
+    assert writer.tools == []
+    assert {tool.name for tool in checker.tools} == {"get_order_status", "search_policies"}
