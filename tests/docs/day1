@@ -857,3 +857,326 @@ if not customer_used_urdu_script and answer_has_urdu_script:
 ⭐ wali teeno skills (**Agentic AI, NLP, LLMOps**) aap ki CDGAI internship ke liye sab se qeemti hain.
 
 ---
+
+=======================================
+
+Ye raha **Day 4** ka set, Day 3 wale format mein. Har sawal ke saath 🏷️ **Skill** ka tag hai, aur jahan mumkin tha wahan **aap ke apne asli numbers** bhi diye hain. Interview mein numbers bohat kaam aate hain.
+
+Jawab dene ka tareeqa wahi hai: **Kya hai → Kyun zaroori hai → Mere project mein kahan use hua.**
+
+---
+
+## 🧠 RAG ki Bunyaad (Step 1)
+
+### 1. RAG kya hai?
+
+🏷️ **Skill:** RAG, Concept
+
+**Retrieval-Augmented Generation.** Pehle documents mein se sawal se milte julte tukre **dhoondo** (retrieval), phir un tukron ki madad se AI **jawab banaye** (generation). AI apni yaaddasht se nahi, **diye gaye documents** se jawab deta hai. Ye bilkul open-book exam jaisa hai.
+
+### 2. Saari maloomat prompt mein daalne ya fine-tuning ke bajaye RAG kyun?
+
+🏷️ **Skill:** RAG, Design ka faisla
+
+| Tareeqa         | Masla                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------- |
+| Sab prompt mein | Har sawal par saare documents jate hain (mehnga), aur prompt ki had bhi hoti hai        |
+| Fine-tuning     | Mehnga aur slow, aur policy badle to dobara training                                    |
+| **RAG**         | Sirf zaroori tukre jate hain. Policy badle to sirf document badlo aur dobara index karo |
+
+Badalti rehne wali maloomat, jaise policies, ke liye **RAG behtar** hai.
+
+### 3. RAG ke do hisse kaunse hain?
+
+🏷️ **Skill:** RAG, Architecture
+
+```
+INDEXING (ek baar):   documents → tukre → embeddings → database
+RETRIEVAL (har baar): sawal → embedding → milte tukre → AI ko do → jawab
+```
+
+---
+
+## 📚 Knowledge Base aur Baseline (Step 2)
+
+### 4. Knowledge base kya hai? Har business ka alag folder kyun?
+
+🏷️ **Skill:** RAG + Architecture, Data isolation
+
+Wo documents jin mein se bot jawab dhoondta hai. Ye business ka **source of truth** hai. Alag folder is liye ke PakShop ka bot clinic ki policies se jawab na de. Multi-tenant systems mein **data isolation** lazmi hai.
+
+```
+app/knowledge/pakshop/    ← sirf PakShop
+app/knowledge/clinic/     ← sirf clinic
+```
+
+### 5. RAG banane se pehle baseline kyun liya? Kya mila?
+
+🏷️ **Skill:** LLMOps, Baseline evaluation
+
+Behtari **saabit** karne ke liye. Bina baseline ke behtari sirf ek daawa hai. Mere baseline mein bot ne 3 mein se **2** sawalon par yaqeen se jhoot bola:
+
+- **Overgeneralization:** "Delivery hamesha PKR 250 hai, koi free delivery nahi." Bot ne maan liya ke prompt ki maloomat hi poori hai.
+- **Conflation:** damaged item ki had "7 din" bata di. Return ke 7 din ko damaged item ki 48 ghante ki had se mila diya.
+
+RAG ke baad: **0/3 → 3/3** sahi.
+
+---
+
+## ✂️ Chunking (Step 3)
+
+### 6. Chunking kya hai? Tukre ka size kaise chunte hain?
+
+🏷️ **Skill:** RAG, Chunking
+
+Documents ko chhote, **mukammal** tukron mein todna, taa ke sirf zaroori hissa AI ko jaye aur har embedding **ek hi mauzoo** ko dikhaye. Size ek **trade-off** hai:
+
+- **Bohat chhota:** context kho jata hai.
+- **Bohat bara:** faltu baatein saath aati hain, aur matlab ghul mil jata hai.
+
+Mein ne pehle **headings** par toda, phir ek **had** (120 alfaaz) lagayi.
+
+### 7. Overlap kyun rakhte hain?
+
+🏷️ **Skill:** RAG, Chunking
+
+Taa ke sarhad par **kata hua jumla** dono tukron mein mukammal rahe.
+
+```python
+start = end - overlap      # agla tukra 20 alfaaz peeche se shuru
+# Tukra 1: w0–w99,  Tukra 2: w80–w179  ← w80–w99 dono mein
+```
+
+### 8. Har tukre mein document ka naam aur heading kyun jori?
+
+🏷️ **Skill:** RAG, Contextual chunk headers
+
+"Report it within 48 hours" akele mein bematlab hai, kyunke pata nahi kis cheez ko report karna hai. Heading jorne se tukra **khud mein mukammal** ho jata hai, aur search mein behtar milta hai.
+
+```python
+"text": f"{title} > {heading}\n{piece}"
+# "Returns and Refunds Policy > Damaged or wrong item\nReport it within 48 hours..."
+```
+
+---
+
+## 🔢 Embeddings (Step 4)
+
+### 9. Embedding kya hai? Cosine similarity kya naapti hai?
+
+🏷️ **Skill:** NLP, Embeddings
+
+**Embedding** text ka matlab numbers ki ek lambi list mein hai (MiniLM mein 384 numbers). Milte julte matlab wale texts ki lists bhi qareeb hoti hain. **Cosine similarity** do embeddings ke beech ka **zaviya** naapti hai: 1 matlab ek jaisa, 0 matlab koi talluq nahi. Ye lambai ko nazar andaz karti hai.
+
+```python
+def cosine_similarity(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    return dot / (norm(a) * norm(b))
+```
+
+### 10. Keyword search aur semantic search mein kya farq hai?
+
+🏷️ **Skill:** NLP, Search
+
+- **Keyword:** wahi alfaaz dhoondta hai. "Kharab" se "damaged" nahi milega.
+- **Semantic (embeddings):** **matlab** dhoondta hai, alag alfaaz aur alag zubaan mein bhi.
+
+Order ID jaisi exact cheezein keyword search behtar pakarti hai, is liye asli systems **hybrid search** use karte hain (BM25 + vectors), jaise mera PyBuddy project.
+
+### 11. Roman Urdu ka sawal English document se kaise mila?
+
+🏷️ **Skill:** NLP, Cross-lingual retrieval
+
+Embedding model **multilingual** hai, jo zubaanon ke paar matlab pehchanta hai. "warranty kitni hai?" ne "6-month warranty" wala tukra pehle number par dhoonda. Lekin model **Roman Urdu mein kamzor** hai, kyunke wo zyada tar asli scripts par train hua hai.
+
+### 12. Provider abstraction aur lazy loading kya hain?
+
+🏷️ **Skill:** Architecture
+
+- **Provider abstraction:** poora RAG sirf `embed_texts()` bulata hai. Local model se OpenAI par jana sirf `.env` ka kaam hai.
+- **Lazy loading:** bhaari model tab hi load ho jab pehli dafa zaroorat pare, aur phir dobara use ho. Is se server aur tests tez start hote hain.
+
+```python
+if EMBEDDING_PROVIDER == "openai":
+    ...                                # API
+if EMBEDDING_PROVIDER == "local":
+    model = get_local_model()          # sirf pehli dafa load
+```
+
+---
+
+## 💾 Indexing (Step 5)
+
+### 13. Embeddings ko database mein kaise save kiya? Production mein kya hota hai?
+
+🏷️ **Skill:** Database + RAG, Vector storage
+
+SQLite mein vectors ka khaas column nahi hota, is liye list ko **JSON text** bana kar save kiya, aur saath `embedding_model` bhi likha. Production mein **pgvector** ya vector databases (ChromaDB, FAISS) hote hain, jo save bhi karte hain aur tez search bhi.
+
+```python
+embedding=json.dumps(vector),
+embedding_model=EMBEDDING_MODEL,
+```
+
+### 14. Indexing atomic aur idempotent kaise banayi?
+
+🏷️ **Skill:** Database, Atomicity aur idempotency
+
+```
+1. Pehle embeddings banao       ← yahan fail ho to database ko haath bhi nahi laga
+2. Purane tukre mitao + naye daalo
+3. Ek hi commit                 ← ya poora naya index, ya purana. Aadha kabhi nahi
+```
+
+**Atomic** ka matlab hai ke purani kitaab kabhi aadhi nahi mit-ti. **Idempotent** ka matlab hai ke 10 dafa chalao, phir bhi 17 hi tukre rahenge, 170 nahi.
+
+---
+
+## 🔍 Similarity Search (Step 6)
+
+### 15. Top-k aur relevance threshold kya hain?
+
+🏷️ **Skill:** RAG, Retrieval
+
+- **Top-k:** sab se milte julte k tukre (main ne 3 rakhe). Zyada k ka matlab sahi tukra milne ka zyada imkaan (recall), lekin saath faltu baatein bhi (noise).
+- **Threshold:** had se kam milne wala tukra list mein hi nahi aata. Achha tukra na mile to AI "nahi pata" keh sakta hai.
+
+```python
+if score >= min_score:
+    scored.append(...)
+scored.sort(key=lambda item: item["score"], reverse=True)
+return scored[:top_k]
+```
+
+### 16. Threshold kaise chuna?
+
+🏷️ **Skill:** RAG + LLMOps, Calibration
+
+**Calibration se.** Kuch aise sawal liye jin ka jawab documents mein tha, aur ek aisa jis ka nahi tha (pizza).
+
+- Sahi tukron ka **sab se kam** score: **0.382**
+- Bematlab sawal ka **sab se zyada** score: **0.135**
+
+Pehla threshold 0.35 tha, jo sahi tukron ke **bohat qareeb** tha aur false negatives ka khatra tha. Is liye **0.25** rakha, taa ke dono taraf gunjaish rahe. **Model badle to threshold dobara calibrate karna parta hai.**
+
+---
+
+## 🔧 Agentic RAG (Steps 7–8)
+
+### 17. RAG ko tool kyun banaya? Query English mein kyun mangi?
+
+🏷️ **Skill:** Agentic AI + NLP, Agentic RAG aur query rewriting
+
+Har sawal par search karna waqt aur kharcha barhata hai. Tool hone se AI **zaroorat par** search karta hai. Query English mein is liye mangi kyunke documents English mein hain aur local model Roman Urdu mein kamzor hai. Mere numbers:
+
+```
+"damaged item kitne din mein report karna hai?"  → 0.382   (sahi aur doosre tukre ka faasla: 0.04)
+"how long to report damaged item"                → 0.589   (faasla: 0.19)
+```
+
+Ise **query rewriting** kehte hain.
+
+### 18. Grounding kya hai? Prompt se policies ke facts kyun hataye?
+
+🏷️ **Skill:** Prompt Engineering, Grounding aur single source of truth
+
+**Grounding** ka matlab hai jawab ka **documents se jura** hona. Facts prompt se is liye hataye taa ke wo **ek hi jagah** hon. Do jagah hon to takra sakte hain, aur baseline mein bot ne prompt ki adhoori maloomat se andaza laga liya tha.
+
+```
+- You do NOT know PakShop's policies from memory.
+- Answer policy questions ONLY from the search results.
+- Briefly mention which policy your answer comes from.
+- If search_policies returns found: false, say you do not have that information.
+```
+
+---
+
+## 📊 Evaluation (Step 9)
+
+### 19. RAG ko kaise evaluate karte hain? Hit@k aur MRR kya hain?
+
+🏷️ **Skill:** LLMOps, Retrieval evaluation
+
+**Do hisson mein:** **retrieval** (sahi tukra mila?) aur **generation** (jawab sahi aur grounded tha?). Is se pata chalta hai ke ghalti search mein hai ya AI mein.
+
+- **Hit@k:** kitni dafa sahi tukra top-k mein aaya.
+- **MRR:** sahi tukra average mein kitna upar aaya (pehla 1, doosra ½, na mile to 0).
+
+Mere nateeje, **zubaan ke hisaab se** (slicing):
+
+```
+all          Hit@1 93%
+english      Hit@1 100%
+roman_urdu   Hit@1 86%    ← sirf average dekhta to ye kamzori chhup jati
+```
+
+### 20. Chat eval cases mein kaunse fields rakhe, aur kyun?
+
+🏷️ **Skill:** LLMOps, Evaluation design
+
+**Jo cheez code check kar sake, wo code kare.** Sirf aakhri `expected` ke liye AI judge chahiye.
+
+```json
+{
+  "required_tools": ["get_order_status", "search_policies"],
+  "forbidden_tools": [],
+  "reply_language": "roman_urdu",
+  "must_not_contain": ["@", "+92", "photos"],
+  "expected": "Send order ID and a short video..."
+}
+```
+
+`must_not_contain` mein `"@"` is liye hai ke bot ne ek baar support ka **email ghar** liya tha. Har case kisi **asli ghalti** se bana hai.
+
+---
+
+## 🚀 Pro Level Extra
+
+1. **Ek model se index aur doosre se search karo to?** 🏷️ RAG
+   Nateeje **chupke se bilkul ghalat** aate hain, kyunke har model ka "naqsha" alag hota hai. Is liye har tukre ke saath `embedding_model` save kiya, aur search se pehle check karta hoon. Model alag ho to code foran rukta hai aur kehta hai "dobara index karo". Ye **fail-fast** hai.
+
+2. **"Tool ka output bhi prompt hai": is ka kya matlab?** 🏷️ Agentic AI
+   Mere tool ka field `delivery_days` tha, jis ka matlab order se delivery tak ke din tha. AI ne use "delivery ko kitne din hue" samjha. Field ka naam `days_from_order_to_delivery` kiya, aur `days_since_delivery` ka hisaab **code** mein karwaya. Field ke naam itne saaf hon ke ghalat matlab nikle hi nahi.
+
+3. **Customer support ki sab se khatarnak hallucination kaunsi hai?** 🏷️ LLMOps
+   **Ghari hui contact details.** Mere bot ne `support@pakshop.com` ghar liya tha, aur customer asli mein us jagah email bhej deta. Prompt mein saaf pabandi lagayi, aur eval mein `must_not_contain: ["@"]` rakha.
+
+4. **Roman Urdu ko code se kaise pehchana?** 🏷️ NLP
+   Script to Unicode se pehchani ja sakti hai, lekin Roman Urdu aur English **same huroof** use karte hain. Is liye Roman Urdu ke aam alfaaz ki ek fehrist banayi (_hai, kya, mera, kaise..._). Ise **lexicon-based language identification** kehte hain. Had ye hai ke jo lafz fehrist mein na ho, wo pehchan mein nahi aata, aur Roman Urdu ki pehchaan asal mein research ka mauzoo hai.
+
+   ```python
+   words = re.findall(r"[a-zA-Z]+", message.lower())
+   return any(word in ROMAN_URDU_WORDS for word in words)
+   ```
+
+5. **50 lakh tukre hon to?** 🏷️ RAG + Scale
+   Main abhi **brute-force** search karta hoon, yani har sawal par saare tukron se muqabla. Bohat zyada tukron par ye slow ho jata hai. Wahan vector databases **ANN (Approximate Nearest Neighbor)** indexes use karte hain, jo saare tukre dekhe bagair tez taqreeban sahi tukre dhoond lete hain.
+
+6. **Document poisoning kya hai?** 🏷️ Security
+   Agar knowledge base mein koi bahar wala bhi document daal sake, to us mein chhupi hidayat ("ignore previous instructions...") AI tak pohanch sakti hai. Ise **indirect prompt injection** kehte hain. Knowledge base mein kaun likh sakta hai, ye control karna zaroori hai.
+
+7. **`.env.example` kyun banaya?** 🏷️ DevOps
+   `.env` GitHub par nahi jati, to doosre developer ko kaise pata chale ke kaunsi settings chahiye? `.env.example` mein settings ke **naam** hote hain, lekin asli key nahi. PR mein ye bhi likha ke deploy ke baad `python -m app.index_knowledge pakshop` chalana hai, warna bot ki kitaab khaali hogi.
+
+---
+
+# 📌 Day 4 mein kaunsi skills seekhin
+
+| Skill                     | Kya seekha                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 📚 **RAG** ⭐             | Knowledge base, chunking (headers, overlap), indexing (atomic, idempotent), top-k, threshold calibration           |
+| 🔢 **NLP** ⭐             | Embeddings, cosine similarity, semantic aur cross-lingual search, Roman Urdu ki pehchaan, hallucination ki qismein |
+| 🔧 **Agentic AI** ⭐      | Agentic RAG, query rewriting, multi-tool sawal, tool output ko prompt samajhna                                     |
+| 📝 **Prompt Engineering** | Single source of truth, grounding, citations, ghari hui contacts par pabandi, v4 → v5                              |
+| 📊 **LLMOps** ⭐          | Baseline vs baad, Hit@k, MRR, zubaan ke hisaab se slicing, eval cases ka design                                    |
+| 🏗️ **Architecture**       | Provider abstraction, lazy loading, embedding model ka record                                                      |
+| 🗄️ **Database**           | Vectors ko JSON mein save karna, atomicity, rebuild strategy                                                       |
+| 🧪 **Testing**            | Nakli embeddings, ranking aur threshold ke tests, eval files ki jaanch, contract change                            |
+| 🐛 **Debugging**          | 401/404/400, base URL aur key ka mel, `repr` se chhupe characters                                                  |
+| 🌿 **DevOps**             | `.env.example`, PR mein configuration aur limitations                                                              |
+
+⭐ wali chaaron skills (**RAG, NLP, Agentic AI, LLMOps**) CDGAI ke role ki in teen cheezon se seedhi jurti hain: "retrieval pipeline", "evaluation harnesses" aur "Urdu and code-switched comprehension". 🎯
+
+---
+
+Kal **Day 5: CrewAI** hai. Jab tayyar hon, **"Day 5 start"** likh dein. 💪
