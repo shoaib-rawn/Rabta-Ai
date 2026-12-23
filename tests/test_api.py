@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-
+from app.services import chat_service, crew_tools, rag, tools
 from app import index_knowledge
 from app.database import Base, get_db
 from app.main import app
@@ -304,3 +304,9 @@ def test_eval_case_files_are_valid():
     retrieval_cases = json.loads((EVAL_DIR / "retrieval_cases.json").read_text(encoding="utf-8"))
     for case in retrieval_cases:
         assert {"query", "language", "expected_source", "expected_heading"} <= case.keys()
+def test_crew_order_tool_reuses_safe_tool(db_session, monkeypatch):
+    monkeypatch.setattr(crew_tools, "SessionLocal", lambda: db_session)
+    result = json.loads(crew_tools.OrderStatusTool().run(order_id="ord-1001"))
+    assert result["found"] is True
+    assert result["order_id"] == "ORD-1001"
+    assert "customer_name" not in result
