@@ -47,6 +47,7 @@ def evaluate_case(case):
         "seconds": round(seconds, 1),
         "tokens": output.token_usage.total_tokens,
         "flags": review_draft(draft),
+        "draft": draft,
     }
     return checks, metrics
 
@@ -65,6 +66,9 @@ def main():
         print(f"\n[{case['id']}]  {metrics['seconds']}s  {metrics['tokens']} tokens")
         print(f"  {marks}")
         if metrics["flags"]:
+    
+         if not all(checks.values()):
+            print(f"  draft: {metrics['draft'][:400]}")
             print(f"  review_flags: {metrics['flags']}")
 
         for name, ok in checks.items():
