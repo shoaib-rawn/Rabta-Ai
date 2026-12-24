@@ -1,0 +1,181 @@
+Bohat achha khayal! Din ke hisaab se notes **kahani** yaad karwate hain, aur skill ke hisaab se notes **interview** ki tayyari karwate hain. Interviewer ye nahi poochta ke "Day 4 mein kya kiya", wo poochta hai ke **"RAG ke baare mein batao."**
+
+Is liye har skill ka ek alag **Journal** banate hain, jis mein saare dinon ka kaam **ek jagah** ho.
+
+## 📚 8 Journals ki fehrist
+
+| #   | Journal                              | Skill ka haal                   | Kin dinon se   |
+| --- | ------------------------------------ | ------------------------------- | -------------- |
+| 1   | **LLM aur Prompt Engineering**       | ✅ Mukammal                     | Day 1, 3, 4, 5 |
+| 2   | **RAG**                              | ✅ Mukammal                     | Day 4, 5       |
+| 3   | **Agentic AI: Tool Calling**         | ✅ Mukammal                     | Day 3, 4       |
+| 4   | **Agentic AI: Multi-Agent (CrewAI)** | ✅ Mukammal                     | Day 5          |
+| 5   | **AI Security aur Guardrails**       | ✅ Mukammal                     | Day 2–5        |
+| 6   | **Backend, Database aur Testing**    | ✅ Mukammal                     | Day 1–5        |
+| 7   | **LLMOps aur Evaluation**            | 🔄 Day 9–10 ke baad update hoga | Day 3–5        |
+| 8   | **NLP: Urdu aur Roman Urdu**         | 🔄 Day 9–10 ke baad update hoga | Day 3–5        |
+
+## 🗓️ Rozana ki revision (subah 20 minute, kaam shuru karne se pehle)
+
+| Din        | Journal                                   |
+| ---------- | ----------------------------------------- |
+| Thu 24 Dec | 1: LLM aur Prompting                      |
+| Fri 25 Dec | 2: RAG                                    |
+| Sat 26 Dec | 3: Tool Calling                           |
+| Sun 27 Dec | 4: Multi-Agent                            |
+| Mon 28 Dec | 5: Security aur Guardrails                |
+| Tue 29 Dec | 6: Backend, Database, Testing             |
+| Wed 30 Dec | 7: LLMOps (updated)                       |
+| Thu 31 Dec | 8: NLP (updated)                          |
+| Fri 1 Jan  | Saare journals ke "Khud check" wale sawal |
+| Sat 2 Jan  | 🎤 Mock interview                         |
+
+Har roz ek journal milega. Aaj ka, yani kal subah ke liye, **Journal 1** neeche hai. 👇
+
+---
+
+# 📓 Journal 1: LLM aur Prompt Engineering
+
+## 📌 Ek line mein
+
+> LLM ek **stateless** model hai jo har call par sab kuch bhool jata hai. Prompt engineering ka matlab hai us ki **yaaddasht, rules aur had** khud banana, aur ye samajhna ke prompt **kahan tak** kaam karta hai aur kahan **code** chahiye.
+
+## 🗂️ Project mein kahan
+
+| Cheez               | File                                                      | Din         |
+| ------------------- | --------------------------------------------------------- | ----------- |
+| Memory (history)    | `services/chat_service.py` → `get_recent_history`         | Day 1, 3    |
+| OpenAI call         | `services/chatbot.py` → `generate_response`               | Day 1       |
+| Business prompts    | `prompts/pakshop_v1` → `v5`, `clinic_v1`, `university_v1` | Day 1, 3, 4 |
+| Prompt ka chunao    | `.env` → `BUSINESS_NAME`, `PROMPT_VERSION`                | Day 1       |
+| Script ka hukam     | `chatbot.py` → `script_instruction`, `ensure_script`      | Day 3, 4    |
+| Agents ki backstory | `services/crew_service.py`                                | Day 5       |
+
+## 🎤 Sawal aur jawab
+
+### 1. LLM ko memory kaise milti hai?
+
+LLM **stateless** hai, yani har call par sab bhool jata hai. Database mein save karna aur AI ko yaad dilana **do alag kaam** hain. Purani baatein khud nikaal kar har call ke saath bhejni parti hain.
+
+```python
+history = get_recent_history(db, session_id)      # aakhri 5 baatein, purane se naye ki tarteeb
+answer = generate_response(message, history, db=db)
+```
+
+Server restart ke baad bhi "Ahmed" yaad raha, kyunke baatein `chatbot.db` mein thin.
+
+### 2. Sirf aakhri 5 baatein kyun? Is ka nuqsan kya hai?
+
+Saari history bhejne se tokens, kharcha aur waqt, teeno barhte hain. Isay **sliding window** kehte hain (`HISTORY_LIMIT = 5`).
+**Nuqsan:** 5 lambi baatein bhi bohat tokens le sakti hain, aur 6th baat bhool jati hai.
+**Pro hal:** tokens ke hisaab se window, ya purani baaton ka **khulasa** (summary) bhejna.
+
+### 3. `instructions` aur `input` mein kya farq hai? Roles kya hain?
+
+- **`instructions`**: rule book (system prompt). Bot kaun hai aur kya karna hai.
+- **`input`**: guftagu, jis mein `role: user` (customer) aur `role: assistant` (bot) hote hain.
+
+Dono alag hon to AI ko saaf pata hota hai ke **qanoon** kya hai aur **baat** kya.
+
+### 4. Tokens kya hain, aur kharcha kaise hota hai?
+
+Text ke chhote tukre. Kharcha tokens par hota hai. Mere project mein:
+
+- Chat ka ek sawal: 1–3 calls
+- Ek complaint (crew): **~17,000 tokens**, ~18 calls, jin mein **~4,000 reasoning tokens** bhi hain (model ka andar ka sochna)
+
+Lambi history, lambe prompts aur zyada agents ka matlab hai zyada kharcha.
+
+### 5. Temperature kya hai? Ek hi sawal par jawab alag kyun aata hai?
+
+**Temperature** randomness hai. Crew mein `0.2` rakha, kyunke analysis mein har dafa milta julta nateeja chahiye. Lekin kam temperature par bhi jawab badalte hain, yani **non-determinism**: mera complaint eval do runs mein **60% aur 80%** aaya, jabke code wahi tha. Is liye ek run par bharosa nahi karte.
+
+### 6. Achha system prompt kaise likhte hain?
+
+**Teen hisse:** pehchaan, maloomat aur qawaid. Facts mein **exact numbers** (PKR 85,000, 14 din) likhne se andaze ki gunjaish kam hoti hai, aur evaluation aasaan hoti hai. Qawaid mein ye bhi likho ke kya **nahi** karna, jaise "never promise fee waivers."
+
+### 7. Prompt ke versions kyun banaye? Har version mein kya aaya?
+
+| Version | Kya juda                                                           | Kis masle ki wajah se                |
+| ------- | ------------------------------------------------------------------ | ------------------------------------ |
+| v1      | Bunyaadi policies aur rules                                        | —                                    |
+| v2      | Tool ke qawaid: andaza mat lagao, ID maango                        | Tool calling                         |
+| v3      | Script ka rule, aur khud tareekhein na banane ka qanoon            | Urdu script, aur "23–27 Dec" ka wada |
+| v4      | Policies prompt se **hataye**, aur RAG se grounding aur citation   | Baseline ki 2 hallucinations         |
+| v5      | Ghari hui contact details par pabandi, aur tools ke din ka istemal | Ghara hua email, "8 din pehle"       |
+
+Purani file edit nahi karte, kyunke kharab version se **wapis** ja sakte hain, logs mein pata hota hai ke jawab **kis version** se aaya, aur versions ka **muqabla** kar sakte hain.
+
+### 8. Ek backend kai businesses ke liye kaise?
+
+Prompts files mein hain, aur `.env` tay karta hai ke kaunsi load ho:
+
+```python
+prompt_file = PROMPTS_DIR / f"{BUSINESS_NAME}_{PROMPT_VERSION}.txt"    # pakshop_v5.txt
+```
+
+Naya business = **ek nayi text file**, code wahi. **Kamzori:** `PROMPT_VERSION` sab businesses ke liye ek hai, aur tools bhi sab ko jate hain. Behtar design **per-business config** ka hai.
+
+### 9. Confidence calibration kya hai?
+
+AI ka **apne yaqeen ke mutabiq** jawab dena. University bot se library ki timing poochi, jo prompt mein thi hi nahi, aur us ne **koi time nahi ghara**. Support mein **"mujhe nahi pata"** ek ghalat jawab se kahin behtar hai.
+
+### 10. Single source of truth aur grounding kya hai?
+
+Baseline mein prompt mein likha tha "delivery PKR 250", aur bot ne kaha **"hamesha 250, koi free delivery nahi"**, jabke document mein 5,000 se upar free thi. Facts **do jagah** hon to takrate hain. v4 mein policies prompt se hata kar sirf documents mein rakhin. **Grounding** ka matlab hai jawab **sirf** diye gaye documents se.
+
+### 11. Hallucination ki kaun kaun si qismein dekhin? ⭐
+
+| Qism                          | Matlab                              | Mere project ki misaal                         |
+| ----------------------------- | ----------------------------------- | ---------------------------------------------- |
+| **Overgeneralization**        | Jo pata hai, wahi sab kuch hai      | "Koi free delivery nahi"                       |
+| **Conflation**                | Do milti julti baatein milana       | Return ke 7 din ko damage report ki had banana |
+| **Faithfulness error**        | Khulasa matlab badal de             | "8 din mein aaya" ko "8 din late" bana dena    |
+| **Embellishment**             | Apni taraf se chhoti baat jorna     | "Email or chat with us", "shortly"             |
+| **Over-promising**            | Aisi khidmat ka wada jo hai hi nahi | "Tracking number", "replacement right away"    |
+| **Citation hallucination**    | Aisa source batana jo dekha hi nahi | Bina search ke `shipping_and_delivery.md`      |
+| **Euphemistic**               | Mana alfaaz ki jagah naye alfaaz    | "Standard procedure for delivery delays"       |
+| **Ghari hui contact details** | Sab se khatarnak                    | `support@pakshop.com`                          |
+
+### 12. History contamination kya hai?
+
+AI pichli guftagu ke **andaaz ki naqal** karta hai. Purane session mein jawab Urdu script mein the, to fix ke baad bhi wahi aate rahe. Isi liye har test **naye session** se karte hain.
+
+### 13. Prompt patching kab rokni chahiye? ⭐
+
+Jab har fix **nayi ghalti** paida kare. Crew mein Run 1 narm tha, Run 2 sakht tha, aur Run 3 mein muawza ghara gaya (whack-a-mole). Wahan **dhancha** badlo: faisla code mein, guardrails aur insaan ka review.
+
+### 14. Kaunsa kaam prompt kare, aur kaunsa code? ⭐
+
+> **Zubaan AI kare, aur pakki pehchaan aur hisaab code kare.**
+
+| Kaam                                                     | Kis ne kiya                    |
+| -------------------------------------------------------- | ------------------------------ |
+| Tareekhein aur din (`days_since_delivery`, working days) | Code                           |
+| Script aur Roman Urdu ki pehchaan                        | Code (Unicode, alfaaz ki list) |
+| Eligibility (`damage_report_window_open`)                | Code                           |
+| Jawab ki zubaan aur andaaz                               | AI                             |
+
+### 15. Kya prompt ke qawaid guarantee dete hain?
+
+**Nahi.** Prompt ek **darkhwast** hai. "Never invent compensation" likha tha, phir bhi refund aur "standard procedure" aaye. Is liye **teh dar teh** hifazat chahiye: prompt, code ke faisle, output validation, guardrails aur insaan.
+
+## ⏱️ 60 second ka jawab (bol kar practice karein)
+
+> "Mere project mein LLM stateless hai, is liye memory main khud banata hoon: database se aakhri 5 baatein nikaal kar har call ke saath bhejta hoon. Prompts versioned files mein hain, v1 se v5 tak, aur har version kisi naapi hui ghalti ka ilaaj tha. Main ne seekha ke prompt guarantee nahi deta. Baseline mein model ne free delivery ke baare mein yaqeen se jhoot bola, aur crew mein mana karne ke bawajood 'standard procedure' jaisa muawza ghar liya. Is liye mera usool hai ke zubaan AI kare, aur tareekhein, script ki pehchaan aur eligibility jaise pakke faisle code kare."
+
+## ✍️ Khud check (jawab dekhe bagair)
+
+1. Database mein baatein save hain, phir bhi bot naam kyun bhool sakta hai?
+2. Prompt ka v4 kis masle ke liye bana, aur us mein kya **hataya** gaya?
+3. "Conflation" aur "overgeneralization" ki ek ek misaal apne project se do.
+4. Kaunse teen kaam code karta hai, AI nahi?
+5. Eval 60% se 80% hua, jabke code wahi tha. Kyun?
+
+## 🔁 Practice ka kaam (bina madad, 15 minute)
+
+Khaali file mein `get_recent_history` aur `generate_response` **khud** likhein: history nikaalna, tarteeb ulatna, roles banana, aur call karna. Phir apni asli file se milayein. Jahan atkein, wahi aap ka **asli** kamzor hissa hai.
+
+---
+
+Ye journal `notes/journals/01_llm_prompting.md` mein save kar lein.

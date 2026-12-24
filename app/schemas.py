@@ -21,7 +21,7 @@ class ChatResponse(BaseModel):
 
     session_id: str
     answer: str
-
+    conversation_id: int
   
 class ConversationResponse(BaseModel):
 

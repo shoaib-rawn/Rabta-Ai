@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+  --font-urdu: var(--font-nastaliq), serif;
+
+  --color-jade-700: #0f5257;
+  --color-jade-100: #dcede8;
+  --color-mint-50: #f2f8f6;
+  --color-ink: #14262a;
+  --color-slate-soft: #5b6b70;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+.urdu-text {
+  font-family: var(--font-urdu);
+  line-height: 2.1;
+}
