@@ -1,5 +1,14 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, detail: string) {
+    super(`Request failed (${status}): ${detail}`);
+    this.status = status;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -10,7 +19,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error(`Request failed (${response.status}): ${detail}`);
+    throw new ApiError(response.status, detail);
   }
 
   return response.json() as Promise<T>;
@@ -27,6 +36,7 @@ export type ChatResponse = {
   answer: string;
   conversation_id: number;
 };
+
 export function sendChatMessage(sessionId: string, message: string) {
   return request<ChatResponse>("/chat", {
     method: "POST",
@@ -45,4 +55,21 @@ export type HistoryItem = {
 
 export function getHistory(sessionId: string) {
   return request<HistoryItem[]>(`/history/${encodeURIComponent(sessionId)}`);
+}
+
+export type RatingResponse = { conversation_id: number; rating: number };
+
+export function rateConversation(conversationId: number, rating: number) {
+  return request<RatingResponse>(`/conversations/${conversationId}/rating`, {
+    method: "PATCH",
+    body: JSON.stringify({ rating }),
+  });
+}
+
+export type DeleteResponse = { message: string; deleted_records: number };
+
+export function deleteHistory(sessionId: string) {
+  return request<DeleteResponse>(`/history/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE",
+  });
 }

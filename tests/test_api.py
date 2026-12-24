@@ -41,7 +41,7 @@ def client(tmp_path, monkeypatch):
             yield db
         finally:
             db.close()
-
+    monkeypatch.setenv("WARMUP_EMBEDDINGS", "false")
     app.dependency_overrides[get_db] = override_get_db
 
     monkeypatch.setattr(
@@ -427,3 +427,10 @@ def test_chat_returns_conversation_id(client):
     data = client.post("/chat", json={"session_id": "id_test", "message": "Hello"}).json()
     history = client.get("/history/id_test").json()
     assert data["conversation_id"] == history[0]["id"]
+def test_short_message_inherits_conversation_language():
+    history = [
+        {"role": "user", "content": "warranty kitni hai?"},
+        {"role": "assistant", "content": "6 maheene."},
+    ]
+    assert "Roman Urdu" in script_instruction("5000?", history)
+    assert "Reply in English" in script_instruction("5000?")

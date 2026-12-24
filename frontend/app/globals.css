@@ -1,26 +1,22 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+  --font-urdu: var(--font-nastaliq), serif;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-jade-700: #0f5257;
+  --color-jade-100: #dcede8;
+  --color-mint-50: #f2f8f6;
+  --color-ink: #14262a;
+  --color-slate-soft: #5b6b70;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+.urdu-text {
+  font-family: var(--font-urdu);
+  line-height: 2.1;
 }
