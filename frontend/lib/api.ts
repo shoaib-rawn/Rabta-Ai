@@ -21,3 +21,28 @@ export type HealthResponse = { status: string };
 export function getHealth() {
   return request<HealthResponse>("/health");
 }
+
+export type ChatResponse = {
+  session_id: string;
+  answer: string;
+  conversation_id: number;
+};
+export function sendChatMessage(sessionId: string, message: string) {
+  return request<ChatResponse>("/chat", {
+    method: "POST",
+    body: JSON.stringify({ session_id: sessionId, message }),
+  });
+}
+
+export type HistoryItem = {
+  id: number;
+  session_id: string;
+  message: string;
+  response: string;
+  created_at: string;
+  rating: number | null;
+};
+
+export function getHistory(sessionId: string) {
+  return request<HistoryItem[]>(`/history/${encodeURIComponent(sessionId)}`);
+}

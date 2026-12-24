@@ -421,3 +421,9 @@ def test_finding_ok_matches_label_on_same_line():
     assert finding_ok(text, ["deliver"], "POLICY BROKEN BY PAKSHOP")
     assert finding_ok(text, ["damag"], "UNCLEAR")
     assert not finding_ok(text, ["damag"], "POLICY BROKEN BY PAKSHOP")
+
+
+def test_chat_returns_conversation_id(client):
+    data = client.post("/chat", json={"session_id": "id_test", "message": "Hello"}).json()
+    history = client.get("/history/id_test").json()
+    assert data["conversation_id"] == history[0]["id"]

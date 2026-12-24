@@ -10,5 +10,9 @@ router = APIRouter(tags=["Chat"])
 
 @router.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest, db: Session = Depends(get_db)):
-    answer = handle_chat(db, request.session_id, request.message)
-    return {"session_id": request.session_id, "answer": answer}
+    conversation = handle_chat(db, request.session_id, request.message)
+    return {
+        "session_id": request.session_id,
+        "answer": conversation.response,
+        "conversation_id": conversation.id,
+    }
