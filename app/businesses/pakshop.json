@@ -1,0 +1,13 @@
+{
+  "id": "pakshop",
+  "display_name": "PakShop",
+  "tagline": "Electronics demo store",
+  "city": "Pakistan",
+  "address": null,
+  "whatsapp": null,
+  "website": null,
+  "currency": "PKR",
+  "price_note": null,
+  "is_demo": true,
+    "tools": ["get_order_status", "search_policies"]
+}

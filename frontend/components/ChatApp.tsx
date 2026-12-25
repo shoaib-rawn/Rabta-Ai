@@ -4,6 +4,7 @@ import { startTransition, useEffect, useState } from "react";
 import ChatWindow from "@/components/ChatWindow";
 import Sidebar from "@/components/Sidebar";
 import { ApiError, deleteHistory } from "@/lib/api";
+import { useBusiness } from "@/lib/business";
 import {
   ChatSession,
   createSession,
@@ -21,6 +22,7 @@ export default function ChatApp() {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const business = useBusiness();
 
   // Page khulte hi: browser ki tijori se chats ki list lao
   useEffect(() => {
@@ -72,6 +74,13 @@ export default function ChatApp() {
   }
 
   function handleNewChat() {
+    // Pehle se koi khaali chat ho, to nayi banane ke bajaye wahi kholo
+    const emptyChat = sessions.find((session) => session.title === DEFAULT_TITLE);
+    if (emptyChat) {
+      selectSession(emptyChat.id);
+      return;
+    }
+
     const session = createSession();
     updateSessions([session, ...sessions]);
     selectSession(session.id);
@@ -85,8 +94,9 @@ export default function ChatApp() {
   }
 
   async function handleDelete(id: string) {
+    const storeName = business?.display_name ?? "the store";
     const confirmed = window.confirm(
-      "Delete this chat? Its messages will also be removed from PakShop's records."
+      `Delete this chat? Its messages will also be removed from ${storeName}'s records.`
     );
     if (!confirmed) return;
 

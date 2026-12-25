@@ -10,8 +10,10 @@ import {
 } from "react";
 import MessageContent from "@/components/MessageContent";
 import RatingButtons from "@/components/RatingButtons";
+import WhatsAppButton from "@/components/WhatsAppButton";
 import { MenuIcon, SendIcon } from "@/components/icons";
 import { getHealth, getHistory, HistoryItem, rateConversation, sendChatMessage } from "@/lib/api";
+import { useBusiness } from "@/lib/business";
 import { createId } from "@/lib/id";
 import { isUrduScript } from "@/lib/script";
 
@@ -32,10 +34,10 @@ type Props = {
 type BackendStatus = "checking" | "online" | "offline";
 
 const SUGGESTIONS = [
-  "Delivery charges kitne hain?",
-  "Where is my order ORD-1002?",
-  "وارنٹی کتنی ہے؟",
-  "Damaged item kaise report karun?",
+  "taramira oil 250 ml kitne ka hai?",
+  "How much is desi ghee 1 kg?",
+  "شہد کی قیمت کیا ہے؟",
+  "herbal shampoo hai?",
 ];
 
 const STATUS_LABELS: Record<BackendStatus, string> = {
@@ -70,6 +72,7 @@ export default function ChatWindow({ sessionId, onFirstMessage, onOpenMenu }: Pr
   const [isRestoring, setIsRestoring] = useState(true);
   const [status, setStatus] = useState<BackendStatus>("checking");
   const [error, setError] = useState<string | null>(null);
+  const business = useBusiness();
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Is chat ki purani baatein, aur backend ka haal
@@ -183,12 +186,15 @@ export default function ChatWindow({ sessionId, onFirstMessage, onOpenMenu }: Pr
           <MenuIcon />
         </button>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-semibold text-ink">PakShop support</h1>
+          <h1 className="truncate font-semibold text-ink">{business?.display_name ?? "Rabta"}</h1>
         </div>
-        <p className="flex items-center gap-1.5 text-xs text-slate-soft">
-          <span className={`h-2 w-2 rounded-full ${STATUS_DOTS[status]}`} aria-hidden="true" />
-          {STATUS_LABELS[status]}
-        </p>
+        <div className="flex shrink-0 items-center gap-3">
+          <WhatsAppButton />
+          <p className="flex items-center gap-1.5 text-xs text-slate-soft">
+            <span className={`h-2 w-2 rounded-full ${STATUS_DOTS[status]}`} aria-hidden="true" />
+            {STATUS_LABELS[status]}
+          </p>
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto">
@@ -203,7 +209,7 @@ export default function ChatWindow({ sessionId, onFirstMessage, onOpenMenu }: Pr
           {!isRestoring && messages.length === 0 && (
             <div className="pt-6 md:pt-12">
               <h2 className="text-2xl font-semibold text-ink md:text-3xl">
-                How can we help with your order?
+                What are you looking for today?
               </h2>
               <p className="mt-2 text-slate-soft">Ask in English, Urdu or Roman Urdu.</p>
               <div className="mt-6 flex flex-wrap gap-2">

@@ -6,8 +6,8 @@ from sqlalchemy import DateTime
 from sqlalchemy import func
 from sqlalchemy import Date
 from app.database import Base
-
-
+from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from datetime import datetime
 class Conversation(Base):
 
     __tablename__ = "conversations"
@@ -69,3 +69,17 @@ class KnowledgeChunk(Base):
     embedding = Column(Text, nullable=False)
     embedding_model = Column(String(200), nullable=False)
     created_at = Column(DateTime, server_default=func.now())
+    
+class Product(Base):
+    __tablename__ = "products"
+
+    id = Column(String(80), primary_key=True)
+    business = Column(String(50), index=True, nullable=False)
+    name = Column(String(120), nullable=False)
+    category = Column(String(80), nullable=False)
+    size_value = Column(Float, nullable=True)
+    size_unit = Column(String(10), nullable=True)
+    price = Column(Integer, nullable=True)
+    in_stock = Column(Boolean, nullable=False, default=True)
+    aliases = Column(Text, nullable=False, default="")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

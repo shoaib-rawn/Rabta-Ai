@@ -5,12 +5,12 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from app.routers import admin, business, chat, complaints, documents, history, products
 load_dotenv()
 
 import app.models  # noqa: E402,F401  (tables register karne ke liye)
 from app.database import Base, engine  # noqa: E402
-from app.routers import chat, complaints, documents, history  # noqa: E402
+from app.routers import admin, business, chat, complaints, documents, history, products  # noqa: E402
 from app.services import rag  # noqa: E402
 
 Base.metadata.create_all(bind=engine)
@@ -45,8 +45,9 @@ app.include_router(chat.router)
 app.include_router(history.router)
 app.include_router(documents.router)
 app.include_router(complaints.router)
-
-
+app.include_router(business.router)
+app.include_router(admin.router)
+app.include_router(products.router)
 @app.get("/")
 def home():
     return {

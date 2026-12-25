@@ -1,6 +1,6 @@
 import { TrashIcon } from "@/components/icons";
 import { ChatSession } from "@/lib/session";
-
+import RateList from "@/components/RateList";
 type Props = {
   sessions: ChatSession[];
   currentId: string | null;
@@ -8,8 +8,9 @@ type Props = {
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
 };
-
+import { useBusiness } from "@/lib/business";
 export default function Sidebar({ sessions, currentId, onNewChat, onSelect, onDelete }: Props) {
+  const business = useBusiness();
   return (
     <div className="flex h-full flex-col bg-mint-50">
       <div className="flex items-center gap-3 px-4 pt-5 pb-4">
@@ -20,8 +21,8 @@ export default function Sidebar({ sessions, currentId, onNewChat, onSelect, onDe
           ر
         </span>
         <div>
-          <p className="font-semibold text-ink">Rabta</p>
-          <p className="text-xs text-slate-soft">PakShop support</p>
+          <p className="font-semibold text-ink">{business?.display_name ?? "Customer Support"}</p>
+          <p className="text-xs text-slate-soft">{business?.tagline ?? "Natures Fresh Organic Store"}</p>
         </div>
       </div>
 
@@ -34,7 +35,9 @@ export default function Sidebar({ sessions, currentId, onNewChat, onSelect, onDe
           New chat
         </button>
       </div>
-
+      <div className="pt-3">
+        <RateList />
+      </div>
       <p className="px-4 pt-5 pb-2 text-xs text-slate-soft">Your chats on this device</p>
 
       <nav aria-label="Chats" className="flex-1 overflow-y-auto px-2 pb-4">

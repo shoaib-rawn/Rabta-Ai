@@ -2,6 +2,10 @@ import json
 from datetime import date
 from pathlib import Path
 import pytest
+from app.services.product_search import parse_size, search_catalog
+from app.services.tools import business_tools
+from app.models import Job, KnowledgeChunk, Order, Product
+from app.services.catalog import CatalogError, import_catalog, parse_catalog_csv
 from scripts.eval_complaints import finding_ok
 from app.routers import complaints
 from fastapi.testclient import TestClient
@@ -201,8 +205,8 @@ def test_tool_invalid_id(db_session):
     assert result["found"] is False
     assert "Invalid" in result["error"]
 
-
-def test_run_tool_valid(db_session):
+def test_run_tool_valid(db_session, monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "pakshop")
     result = run_tool("get_order_status", '{"order_id": "ORD-1001"}', db_session)
     assert result["found"] is True
 
@@ -434,3 +438,159 @@ def test_short_message_inherits_conversation_language():
     ]
     assert "Roman Urdu" in script_instruction("5000?", history)
     assert "Reply in English" in script_instruction("5000?")
+CSV_HEADER = "product_id,name,category,size_value,size_unit,price,in_stock,aliases\n"
+
+
+def test_parse_catalog_valid_row():
+    rows = parse_catalog_csv(
+        CSV_HEADER + "TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,400,yes,taramira\n"
+    )
+    assert rows[0]["id"] == "TARAMIRA-OIL-250-ML"
+    assert rows[0]["price"] == 400
+    assert rows[0]["in_stock"] is True
+
+
+def test_parse_catalog_rejects_bad_rows():
+    text = CSV_HEADER + (
+        "TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,,yes,\n"
+        "TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,400,yes,\n"
+    )
+    with pytest.raises(CatalogError) as error:
+        parse_catalog_csv(text)
+    assert "Line 2" in str(error.value)
+    assert "duplicate" in str(error.value)
+
+
+def test_import_catalog_is_idempotent(db_session):
+    rows = parse_catalog_csv(CSV_HEADER + "ZEERA-250-G,Zeera,Spices,250,G,420,yes,jeera\n")
+    assert import_catalog(db_session, "naturesfresh", rows) == 1
+    assert import_catalog(db_session, "naturesfresh", rows) == 1
+    assert db_session.query(Product).filter(Product.business == "naturesfresh").count() == 1
+def test_business_info_has_only_public_fields(client, monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    data = client.get("/business").json()
+    assert data["display_name"] == "Nature's Fresh Organic Store"
+    assert set(data) == {
+        "id", "display_name", "tagline", "city", "address",
+        "whatsapp", "website", "currency", "price_note", "is_demo",
+    }
+def test_admin_requires_token(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "test-token")
+    assert client.get("/admin/check").status_code == 401
+    assert client.get("/admin/check", headers={"X-Admin-Token": "wrong"}).status_code == 401
+    assert client.get("/admin/check", headers={"X-Admin-Token": "test-token"}).status_code == 200
+
+
+def test_admin_catalog_upload(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "test-token")
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    headers = {"X-Admin-Token": "test-token"}
+
+    good = CSV_HEADER + "ZEERA-250-G,Zeera,Spices,250,G,420,yes,jeera\n"
+    response = client.post(
+        "/admin/catalog", headers=headers,
+        files={"file": ("rates.csv", good.encode("utf-8"), "text/csv")},
+    )
+    assert response.status_code == 200
+    assert response.json()["imported"] == 1
+
+    bad = CSV_HEADER + "ZEERA-250-G,Zeera,Spices,250,G,,yes,jeera\n"
+    response = client.post(
+        "/admin/catalog", headers=headers,
+        files={"file": ("rates.csv", bad.encode("utf-8"), "text/csv")},
+    )
+    assert response.status_code == 422
+    assert "Line 2" in response.json()["detail"]["errors"][0]
+def test_products_search_uses_aliases(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "test-token")
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    csv_text = CSV_HEADER + (
+        "ZEERA-250-G,Zeera,Spices,250,G,420,yes,jeera;cumin\n"
+        "MUSTARD-OIL-1-L,Mustard Oil,Cold Pressed Oils,1,L,800,yes,sarson ka tel;sarson\n"
+    )
+    client.post(
+        "/admin/catalog", headers={"X-Admin-Token": "test-token"},
+        files={"file": ("rates.csv", csv_text.encode("utf-8"), "text/csv")},
+    )
+
+    data = client.get("/products", params={"q": "jeera"}).json()
+    assert [p["product_id"] for p in data["products"]] == ["ZEERA-250-G"]
+    assert data["products"][0]["size"] == "250 G"
+
+    data = client.get("/products", params={"q": "sarson"}).json()
+    assert data["products"][0]["price"] == 800
+    assert sorted(data["categories"]) == ["Cold Pressed Oils", "Spices"]
+
+    assert client.get("/products", params={"q": "%"}).json()["products"] == []
+def test_parse_size_understands_urdu_and_units():
+    assert parse_size("taramira oil 250 ml")[:2] == (250.0, "ML")
+    assert parse_size("sarson ka tel 1 litre")[:2] == (1000.0, "ML")
+    assert parse_size("aadha kilo desi ghee")[:2] == (500.0, "G")
+    assert parse_size("shehad")[:2] == (None, None)
+
+
+def test_search_catalog_finds_alias_and_size(db_session):
+    rows = parse_catalog_csv(CSV_HEADER + (
+        "MUSTARD-OIL-1-L,Mustard Oil,Cold Pressed Oils,1,L,800,yes,sarson ka tel;sarson\n"
+        "MUSTARD-OIL-500-ML,Mustard Oil,Cold Pressed Oils,500,ML,400,yes,sarson ka tel;sarson\n"
+        "DESI-GHEE-500-G,Desi Ghee,Kitchen Essentials,500,G,1700,yes,desi ghee;ghee\n"
+        "DESI-GHEE-1-KG,Desi Ghee,Kitchen Essentials,1,KG,3300,yes,desi ghee;ghee\n"
+        "TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,400,yes,taramira\n"
+    ))
+    import_catalog(db_session, "naturesfresh", rows)
+
+    result = search_catalog(db_session, "naturesfresh", "sarson ka tel 1 litre")
+    assert [m["product_id"] for m in result["matches"]] == ["MUSTARD-OIL-1-L"]
+    assert result["size_matched"] is True
+
+    result = search_catalog(db_session, "naturesfresh", "aadha kilo desi ghee")
+    assert result["matches"][0]["product_id"] == "DESI-GHEE-500-G"
+
+    result = search_catalog(db_session, "naturesfresh", "taramira 5 litre")
+    assert result["size_matched"] is False
+    assert result["matches"][0]["product_id"] == "TARAMIRA-OIL-250-ML"
+
+    assert search_catalog(db_session, "naturesfresh", "pizza")["found"] is False
+
+
+def test_tools_are_scoped_per_business(db_session, monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    names = {tool["name"] for tool in business_tools()}
+    assert names == {"search_products", "search_policies"}
+
+    result = run_tool("get_order_status", '{"order_id": "ORD-1001"}', db_session)
+    assert "Unknown tool" in result["error"]
+def test_catalog_upload_previews_and_guards_removals(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "test-token")
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    headers = {"X-Admin-Token": "test-token"}
+
+    def upload(csv_text, **params):
+        return client.post(
+            "/admin/catalog", headers=headers, params=params,
+            files={"file": ("rates.csv", csv_text.encode("utf-8"), "text/csv")},
+        )
+
+    full = CSV_HEADER + (
+        "ZEERA-250-G,Zeera,Spices,250,G,420,yes,jeera\n"
+        "HALDI-250-G,Haldi,Spices,250,G,320,yes,haldi\n"
+    )
+    assert upload(full).status_code == 200
+
+    partial = CSV_HEADER + "ZEERA-250-G,Zeera,Spices,250,G,450,yes,jeera\n"
+
+    preview = upload(partial, dry_run="true").json()
+    assert preview["applied"] is False
+    assert preview["summary"]["removed"] == 1
+    assert preview["price_changes"] == [{"product_id": "ZEERA-250-G", "old": 420, "new": 450}]
+    assert len(client.get("/products").json()["products"]) == 2
+
+    assert upload(partial).status_code == 409
+
+    assert upload(partial, confirm_removals="true").status_code == 200
+    assert len(client.get("/products").json()["products"]) == 1
+    
+def test_store_words_detect_roman_urdu():
+    assert crew_service.detect_reply_language("desi ghee aadha kilo?").startswith("Roman Urdu")
+    assert crew_service.detect_reply_language("shehad chhoti makhi wala").startswith("Roman Urdu")
+    assert crew_service.detect_reply_language("How much is desi ghee 1 kg?").startswith("English")

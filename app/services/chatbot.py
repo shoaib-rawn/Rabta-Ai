@@ -3,7 +3,7 @@ import os
 import re
 import time
 from pathlib import Path
-
+from app.services.tools import TOOLS, business_tools, run_tool
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -40,7 +40,9 @@ ROMAN_URDU_WORDS = {
     "hai", "hain", "kya", "kyun", "kaise", "kab", "kahan", "kitna", "kitni", "kitne",
     "mera", "meri", "mere", "mujhe", "aap", "hum", "nahi", "nai", "karna", "karun",
     "karen", "raha", "rahi", "gaya", "gayi", "nikla", "chahiye", "wala", "wali",
-    "liye", "bhi", "aur", "ayega", "milega", "sakta", "sakti",
+    "liye", "bhi", "aur", "ayega", "milega", "sakta", "sakti","aadha", "adha", "pao", "paao", "wala", "wali", "wale",
+    "shehad", "sarson", "tel", "chawal", "makhi", "chhoti", "choti",
+    "milta", "milti", "milega", "chahiye", "kitne", "kitna", "kitni",
 }
 
 
@@ -132,7 +134,7 @@ def generate_response(message, history=None, db=None):
             **model_options(),
             instructions=instructions,
             input=input_items,
-            tools=TOOLS,
+             tools=business_tools(),
         )
         usage = response.usage
         print(
