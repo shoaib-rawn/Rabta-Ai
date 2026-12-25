@@ -1,16 +1,28 @@
-- 2 January ke baad: naya LangChain + LangGraph project (Rabta ki naqal nahi).
-  Idea: Roman Urdu University Help Desk Agent (intent routing, hybrid search,Code-switched NLP Urdu, Roman Urdu, aur aage Pashto,
-  streaming, checkpointing, human-in-the-loop, Rabta ke Roman Urdu cases par eval).
-  👨‍🌾 Kisan: "gandum pe peelay daag aa gaye hain, kya karun?"
+- 2 January ke baad: EK naya project (LangGraph + LangChain), Rabta ki naqal nahi.
+  Naam: Rehnuma (رہنما) — Roman Urdu University Help Desk Agent.
+  Kyun: CDGAI ke kaam se mel (students ki zubaan, Peshawar → Pashto), public documents, kam khatra.
+
+  Flow:
+  🎓 Student: "fee ki last date kab hai? late ho gaya to kya hoga?"
   ↓
-  🧭 LangGraph: sawal ki qism pehchano (intent routing)
-  ├─ 🌱 Fasal ka masla → RAG: zarai (agriculture) ke rehnuma documents
-  ├─ ☁️ Mausam → weather tool (agle 3 din ki barish?)
-  ├─ 💰 Mandi ka rate → rates ka tool
-  └─ ⚠️ Mushkil ya khatarnak sawal → 👨‍🔬 insaani zarai mahir ko transfer
+  🧭 LangGraph: intent routing
+  ├─ 📋 Fees, admissions, qawaid → hybrid search RAG (university documents)
+  ├─ 📅 Exam ya class schedule → schedule tool
+  ├─ 🔒 Zaati record (grades, fee status) → insaan ko transfer (login ke bagair kabhi nahi)
+  └─ 🚫 Bematlab sawal → shaistagi se inkaar
   ↓
-  📝 Jawab, streaming ke saath, kisan ki zubaan mein
-  Code-switched NLP Urdu, Roman Urdu, aur aage Pashto
+  📝 Jawab streaming ke saath, student ki zubaan mein, source ke saath
+
+  Pehle (must-have): intent routing, hybrid search + pgvector, streaming,
+  checkpointing (memory), human-in-the-loop (interrupt), MCP tools,
+  naye university eval cases + LLM-as-judge, tracing.
+  Baad mein (phases): long-term memory, OCR (scanned notices), Ollama benchmark,
+  LoRA fine-tuning (Roman Urdu intent, Sunday ke labels), Pashto (pehle embeddings
+  ki support check karni hai), GraphRAG (optional).
+  Saath saath: jobs par apply.
+
+- Kisan assistant: baad ka idea. Zyada khatra (dawai aur miqdaar ka mashwara),
+  zarai maahir aur achhe Urdu documents ke bagair nahi.
 
 ## Mera Taaruf
 
