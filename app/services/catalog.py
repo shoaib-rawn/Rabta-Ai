@@ -1,0 +1,109 @@
+import csv
+import io
+import re
+
+from app.models import Product
+
+REQUIRED_COLUMNS = (
+    "product_id", "name", "category", "size_value",
+    "size_unit", "price", "in_stock", "aliases",
+)
+VALID_UNITS = {"ML", "L", "G", "KG"}
+PRODUCT_ID_PATTERN = re.compile(r"^[A-Z0-9]+(-[A-Z0-9]+)*$")
+MAX_ERRORS_SHOWN = 20
+
+
+class CatalogError(ValueError):
+    pass
+
+
+def _parse_row(raw):
+    problems = []
+    product_id = (raw.get("product_id") or "").strip().upper()
+    name = (raw.get("name") or "").strip()
+    category = (raw.get("category") or "").strip()
+    size_value_raw = (raw.get("size_value") or "").strip()
+    size_unit = (raw.get("size_unit") or "").strip().upper()
+    price_raw = (raw.get("price") or "").strip()
+    in_stock_raw = (raw.get("in_stock") or "").strip().lower()
+    aliases = (raw.get("aliases") or "").strip()
+
+    if not PRODUCT_ID_PATTERN.match(product_id):
+        problems.append("product_id must look like TARAMIRA-OIL-250-ML")
+    if not name:
+        problems.append("name is empty")
+    if not category:
+        problems.append("category is empty")
+    if in_stock_raw not in {"yes", "no"}:
+        problems.append("in_stock must be yes or no")
+    in_stock = in_stock_raw == "yes"
+
+    price = None
+    if price_raw:
+        if price_raw.isdigit() and int(price_raw) > 0:
+            price = int(price_raw)
+        else:
+            problems.append("price must be a whole number above 0")
+    elif in_stock:
+        problems.append("price is required for in-stock products")
+
+    size_value = None
+    if size_value_raw or size_unit:
+        try:
+            size_value = float(size_value_raw)
+            if size_value <= 0:
+                raise ValueError
+        except ValueError:
+            problems.append("size_value must be a number above 0")
+        if size_unit not in VALID_UNITS:
+            problems.append("size_unit must be ML, L, G or KG")
+
+    row = {
+        "id": product_id,
+        "name": name,
+        "category": category,
+        "size_value": size_value,
+        "size_unit": size_unit or None,
+        "price": price,
+        "in_stock": in_stock,
+        "aliases": aliases,
+    }
+    return row, problems
+
+
+def parse_catalog_csv(text):
+    text = text.lstrip("\ufeff")
+    reader = csv.DictReader(io.StringIO(text))
+    missing = [c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])]
+    if missing:
+        raise CatalogError(f"Missing columns: {', '.join(missing)}")
+
+    rows, errors, seen = [], [], set()
+    for line_number, raw in enumerate(reader, start=2):
+        row, problems = _parse_row(raw)
+        if row["id"] in seen:
+            problems.append("duplicate product_id")
+        seen.add(row["id"])
+
+        if problems:
+            errors.append(f"Line {line_number}: {'; '.join(problems)}")
+        else:
+            rows.append(row)
+
+    if errors:
+        raise CatalogError("\n".join(errors[:MAX_ERRORS_SHOWN]))
+    if not rows:
+        raise CatalogError("The file has no products.")
+    return rows
+
+
+def import_catalog(db, business, rows):
+    try:
+        db.query(Product).filter(Product.business == business).delete()
+        for row in rows:
+            db.add(Product(business=business, **row))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return len(rows)

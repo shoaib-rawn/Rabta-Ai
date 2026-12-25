@@ -2,6 +2,8 @@ import json
 from datetime import date
 from pathlib import Path
 import pytest
+from app.models import Job, KnowledgeChunk, Order, Product
+from app.services.catalog import CatalogError, import_catalog, parse_catalog_csv
 from scripts.eval_complaints import finding_ok
 from app.routers import complaints
 from fastapi.testclient import TestClient
@@ -434,3 +436,66 @@ def test_short_message_inherits_conversation_language():
     ]
     assert "Roman Urdu" in script_instruction("5000?", history)
     assert "Reply in English" in script_instruction("5000?")
+CSV_HEADER = "product_id,name,category,size_value,size_unit,price,in_stock,aliases\n"
+
+
+def test_parse_catalog_valid_row():
+    rows = parse_catalog_csv(
+        CSV_HEADER + "TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,400,yes,taramira\n"
+    )
+    assert rows[0]["id"] == "TARAMIRA-OIL-250-ML"
+    assert rows[0]["price"] == 400
+    assert rows[0]["in_stock"] is True
+
+
+def test_parse_catalog_rejects_bad_rows():
+    text = CSV_HEADER + (
+        "TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,,yes,\n"
+        "TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,400,yes,\n"
+    )
+    with pytest.raises(CatalogError) as error:
+        parse_catalog_csv(text)
+    assert "Line 2" in str(error.value)
+    assert "duplicate" in str(error.value)
+
+
+def test_import_catalog_is_idempotent(db_session):
+    rows = parse_catalog_csv(CSV_HEADER + "ZEERA-250-G,Zeera,Spices,250,G,420,yes,jeera\n")
+    assert import_catalog(db_session, "naturesfresh", rows) == 1
+    assert import_catalog(db_session, "naturesfresh", rows) == 1
+    assert db_session.query(Product).filter(Product.business == "naturesfresh").count() == 1
+def test_business_info_has_only_public_fields(client, monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    data = client.get("/business").json()
+    assert data["display_name"] == "Nature's Fresh Organic Store"
+    assert set(data) == {
+        "id", "display_name", "tagline", "city", "address",
+        "whatsapp", "website", "currency", "price_note", "is_demo",
+    }
+def test_admin_requires_token(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "test-token")
+    assert client.get("/admin/check").status_code == 401
+    assert client.get("/admin/check", headers={"X-Admin-Token": "wrong"}).status_code == 401
+    assert client.get("/admin/check", headers={"X-Admin-Token": "test-token"}).status_code == 200
+
+
+def test_admin_catalog_upload(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "test-token")
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    headers = {"X-Admin-Token": "test-token"}
+
+    good = CSV_HEADER + "ZEERA-250-G,Zeera,Spices,250,G,420,yes,jeera\n"
+    response = client.post(
+        "/admin/catalog", headers=headers,
+        files={"file": ("rates.csv", good.encode("utf-8"), "text/csv")},
+    )
+    assert response.status_code == 200
+    assert response.json()["imported"] == 1
+
+    bad = CSV_HEADER + "ZEERA-250-G,Zeera,Spices,250,G,,yes,jeera\n"
+    response = client.post(
+        "/admin/catalog", headers=headers,
+        files={"file": ("rates.csv", bad.encode("utf-8"), "text/csv")},
+    )
+    assert response.status_code == 422
+    assert "Line 2" in response.json()["detail"]["errors"][0]

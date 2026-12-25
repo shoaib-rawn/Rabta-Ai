@@ -1,0 +1,186 @@
+﻿product_id,name,category,size_value,size_unit,price,in_stock,aliases
+MUSTARD-OIL-1-L,Mustard Oil,Cold Pressed Oils,1,L,800,yes,sarson ka tel;sarson;mustard oil;سرسوں کا تیل
+MUSTARD-OIL-500-ML,Mustard Oil,Cold Pressed Oils,500,ML,400,yes,sarson ka tel;sarson;mustard oil;سرسوں کا تیل
+MUSTARD-OIL-5-L,Mustard Oil,Cold Pressed Oils,5,L,4000,yes,sarson ka tel;sarson;mustard oil;سرسوں کا تیل
+CANOLA-OIL-1-L,Canola Oil,Cold Pressed Oils,1,L,850,yes,canola;kanola
+CANOLA-OIL-500-ML,Canola Oil,Cold Pressed Oils,500,ML,450,yes,canola;kanola
+CANOLA-OIL-5-L,Canola Oil,Cold Pressed Oils,5,L,4250,yes,canola;kanola
+SOYBEAN-OIL-1-L,Soybean Oil,Cold Pressed Oils,1,L,1000,yes,soybean;soya oil
+SOYBEAN-OIL-500-ML,Soybean Oil,Cold Pressed Oils,500,ML,500,yes,soybean;soya oil
+SOYBEAN-OIL-250-ML,Soybean Oil,Cold Pressed Oils,250,ML,250,yes,soybean;soya oil
+SOYBEAN-OIL-5-L,Soybean Oil,Cold Pressed Oils,5,L,4800,yes,soybean;soya oil
+COCONUT-OIL-1-L,Coconut Oil,Cold Pressed Oils,1,L,3200,yes,nariyal ka tel;nariyal;coconut
+COCONUT-OIL-500-ML,Coconut Oil,Cold Pressed Oils,500,ML,1600,yes,nariyal ka tel;nariyal;coconut
+COCONUT-OIL-250-ML,Coconut Oil,Cold Pressed Oils,250,ML,800,yes,nariyal ka tel;nariyal;coconut
+COCONUT-OIL-JAR-180-G,Coconut Oil Jar,Cold Pressed Oils,180,G,600,yes,nariyal tel jar;coconut jar
+TARAMIRA-OIL-1-L,Taramira Oil,Cold Pressed Oils,1,L,1600,yes,taramira;tara mira
+TARAMIRA-OIL-500-ML,Taramira Oil,Cold Pressed Oils,500,ML,800,yes,taramira;tara mira
+TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,400,yes,taramira;tara mira
+TARAMIRA-OIL-110-ML,Taramira Oil,Cold Pressed Oils,110,ML,250,yes,taramira;tara mira
+TARAMIRA-OIL-60-ML,Taramira Oil,Cold Pressed Oils,60,ML,200,yes,taramira;tara mira
+SESAME-OIL-1-L,Sesame Oil,Cold Pressed Oils,1,L,2400,yes,til ka tel;til;sesame
+SESAME-OIL-500-ML,Sesame Oil,Cold Pressed Oils,500,ML,1200,yes,til ka tel;til;sesame
+SESAME-OIL-250-ML,Sesame Oil,Cold Pressed Oils,250,ML,600,yes,til ka tel;til;sesame
+SESAME-OIL-110-ML,Sesame Oil,Cold Pressed Oils,110,ML,350,yes,til ka tel;til;sesame
+SESAME-OIL-60-ML,Sesame Oil,Cold Pressed Oils,60,ML,250,yes,til ka tel;til;sesame
+BLACK-SEED-OIL-1-L,Black Seed Oil,Cold Pressed Oils,1,L,6000,yes,kalonji ka tel;kalonji;black seed
+BLACK-SEED-OIL-500-ML,Black Seed Oil,Cold Pressed Oils,500,ML,3000,yes,kalonji ka tel;kalonji;black seed
+BLACK-SEED-OIL-250-ML,Black Seed Oil,Cold Pressed Oils,250,ML,1500,yes,kalonji ka tel;kalonji;black seed
+BLACK-SEED-OIL-110-ML,Black Seed Oil,Cold Pressed Oils,110,ML,800,yes,kalonji ka tel;kalonji;black seed
+BLACK-SEED-OIL-60-ML,Black Seed Oil,Cold Pressed Oils,60,ML,500,yes,kalonji ka tel;kalonji;black seed
+FLAX-SEED-OIL-1-L,Flax Seed Oil,Cold Pressed Oils,1,L,2400,yes,alsi ka tel;alsi;flaxseed
+FLAX-SEED-OIL-500-ML,Flax Seed Oil,Cold Pressed Oils,500,ML,1200,yes,alsi ka tel;alsi;flaxseed
+FLAX-SEED-OIL-250-ML,Flax Seed Oil,Cold Pressed Oils,250,ML,600,yes,alsi ka tel;alsi;flaxseed
+FLAX-SEED-OIL-110-ML,Flax Seed Oil,Cold Pressed Oils,110,ML,350,yes,alsi ka tel;alsi;flaxseed
+FLAX-SEED-OIL-60-ML,Flax Seed Oil,Cold Pressed Oils,60,ML,250,yes,alsi ka tel;alsi;flaxseed
+CASTOR-OIL-1-L,Castor Oil,Cold Pressed Oils,1,L,3000,yes,arand ka tel;castor
+CASTOR-OIL-500-ML,Castor Oil,Cold Pressed Oils,500,ML,1500,yes,arand ka tel;castor
+CASTOR-OIL-250-ML,Castor Oil,Cold Pressed Oils,250,ML,750,yes,arand ka tel;castor
+CASTOR-OIL-110-ML,Castor Oil,Cold Pressed Oils,110,ML,400,yes,arand ka tel;castor
+CASTOR-OIL-60-ML,Castor Oil,Cold Pressed Oils,60,ML,250,yes,arand ka tel;castor
+ALMOND-MASSAGE-OIL-1-L,Almond Massage Oil,Cold Pressed Oils,1,L,6000,yes,badam rogan;badam ka tel;almond oil;بادام کا تیل
+ALMOND-MASSAGE-OIL-500-ML,Almond Massage Oil,Cold Pressed Oils,500,ML,3000,yes,badam rogan;badam ka tel;almond oil;بادام کا تیل
+ALMOND-MASSAGE-OIL-250-ML,Almond Massage Oil,Cold Pressed Oils,250,ML,1500,yes,badam rogan;badam ka tel;almond oil;بادام کا تیل
+ALMOND-MASSAGE-OIL-110-ML,Almond Massage Oil,Cold Pressed Oils,110,ML,800,yes,badam rogan;badam ka tel;almond oil;بادام کا تیل
+ALMOND-MASSAGE-OIL-60-ML,Almond Massage Oil,Cold Pressed Oils,60,ML,450,yes,badam rogan;badam ka tel;almond oil;بادام کا تیل
+ALMOND-EDIBLE-OIL-1-L,Almond Edible Oil,Cold Pressed Oils,1,L,9000,yes,khane wala badam ka tel;edible almond oil
+ALMOND-EDIBLE-OIL-500-ML,Almond Edible Oil,Cold Pressed Oils,500,ML,4500,yes,khane wala badam ka tel;edible almond oil
+ALMOND-EDIBLE-OIL-250-ML,Almond Edible Oil,Cold Pressed Oils,250,ML,2250,yes,khane wala badam ka tel;edible almond oil
+ALMOND-EDIBLE-OIL-110-ML,Almond Edible Oil,Cold Pressed Oils,110,ML,1150,yes,khane wala badam ka tel;edible almond oil
+ALMOND-EDIBLE-OIL-60-ML,Almond Edible Oil,Cold Pressed Oils,60,ML,650,yes,khane wala badam ka tel;edible almond oil
+POPPY-SEED-OIL-1-L,Poppy Seed Oil,Cold Pressed Oils,1,L,6000,yes,khashkhash ka tel;poppy
+POPPY-SEED-OIL-500-ML,Poppy Seed Oil,Cold Pressed Oils,500,ML,3000,yes,khashkhash ka tel;poppy
+POPPY-SEED-OIL-250-ML,Poppy Seed Oil,Cold Pressed Oils,250,ML,1500,yes,khashkhash ka tel;poppy
+POPPY-SEED-OIL-110-ML,Poppy Seed Oil,Cold Pressed Oils,110,ML,800,yes,khashkhash ka tel;poppy
+POPPY-SEED-OIL-60-ML,Poppy Seed Oil,Cold Pressed Oils,60,ML,400,yes,khashkhash ka tel;poppy
+ONION-SEED-OIL-1-L,Onion Seed Oil,Cold Pressed Oils,1,L,24000,yes,pyaz ke beej ka tel;onion seed
+ONION-SEED-OIL-500-ML,Onion Seed Oil,Cold Pressed Oils,500,ML,12000,yes,pyaz ke beej ka tel;onion seed
+ONION-SEED-OIL-250-ML,Onion Seed Oil,Cold Pressed Oils,250,ML,6000,yes,pyaz ke beej ka tel;onion seed
+ONION-SEED-OIL-110-ML,Onion Seed Oil,Cold Pressed Oils,110,ML,3000,yes,pyaz ke beej ka tel;onion seed
+ONION-SEED-OIL-60-ML,Onion Seed Oil,Cold Pressed Oils,60,ML,1600,yes,pyaz ke beej ka tel;onion seed
+WILD-OLIVE-OIL-1-L,Wild Olive Oil,Cold Pressed Oils,1,L,5600,yes,jangli zaitoon ka tel;wild olive
+WILD-OLIVE-OIL-500-ML,Wild Olive Oil,Cold Pressed Oils,500,ML,2800,yes,jangli zaitoon ka tel;wild olive
+WILD-OLIVE-OIL-250-ML,Wild Olive Oil,Cold Pressed Oils,250,ML,1400,yes,jangli zaitoon ka tel;wild olive
+WILD-OLIVE-OIL-110-ML,Wild Olive Oil,Cold Pressed Oils,110,ML,700,yes,jangli zaitoon ka tel;wild olive
+WILD-OLIVE-OIL-60-ML,Wild Olive Oil,Cold Pressed Oils,60,ML,400,yes,jangli zaitoon ka tel;wild olive
+EXTRA-VIRGIN-OLIVE-OIL-1-L,Extra Virgin Olive Oil (Imported),Cold Pressed Oils,1,L,5600,yes,zaitoon ka tel;olive oil;extra virgin
+EXTRA-VIRGIN-OLIVE-OIL-500-ML,Extra Virgin Olive Oil (Imported),Cold Pressed Oils,500,ML,2800,yes,zaitoon ka tel;olive oil;extra virgin
+EXTRA-VIRGIN-OLIVE-OIL-250-ML,Extra Virgin Olive Oil (Imported),Cold Pressed Oils,250,ML,1400,yes,zaitoon ka tel;olive oil;extra virgin
+EXTRA-VIRGIN-OLIVE-OIL-110-ML,Extra Virgin Olive Oil (Imported),Cold Pressed Oils,110,ML,700,yes,zaitoon ka tel;olive oil;extra virgin
+EXTRA-VIRGIN-OLIVE-OIL-60-ML,Extra Virgin Olive Oil (Imported),Cold Pressed Oils,60,ML,400,yes,zaitoon ka tel;olive oil;extra virgin
+POMACE-OLIVE-OIL-1-L,Olive Oil Pomace (Imported),Cold Pressed Oils,1,L,4400,yes,pomace;zaitoon pomace
+POMACE-OLIVE-OIL-500-ML,Olive Oil Pomace (Imported),Cold Pressed Oils,500,ML,2200,yes,pomace;zaitoon pomace
+POMACE-OLIVE-OIL-250-ML,Olive Oil Pomace (Imported),Cold Pressed Oils,250,ML,1100,yes,pomace;zaitoon pomace
+POMACE-OLIVE-OIL-110-ML,Olive Oil Pomace (Imported),Cold Pressed Oils,110,ML,600,yes,pomace;zaitoon pomace
+POMACE-OLIVE-OIL-60-ML,Olive Oil Pomace (Imported),Cold Pressed Oils,60,ML,350,yes,pomace;zaitoon pomace
+AAMLA-OIL-250-ML,Aamla Oil (infused),Cold Pressed Oils,250,ML,600,yes,amla ka tel;aamla;amla oil
+HAIR-ELIXIR-100-ML,Hair Elixir (hairfall control),Herbal Blends,100,ML,1000,yes,hair elixir;baalon ka tel
+ZERO-DANDRUFF-100-ML,Zero Dandruff,Herbal Blends,100,ML,500,yes,dandruff;khushki
+HERBAL-SHAMPOO,Herbal Shampoo,Herbal Blends,,,,no,shampoo
+MAGIC-MASSAGE-OIL-50-ML,Magic Massage (pain relief),Herbal Blends,50,ML,750,yes,massage oil;malish ka tel
+SKIN-ELIXIR-60-ML,Skin Elixir (for dry skin),Herbal Blends,60,ML,700,yes,skin oil
+MAX-POWER-OIL,Max Power Oil,Herbal Blends,,,,no,max power
+DENTAL-POWDER-60-G,Dental Powder (teeth cleaner),Herbal Blends,60,G,250,yes,manjan;dant powder
+HAAZMA-PHAKKI-70-G,Haazma Phakki (digestive),Herbal Blends,70,G,250,yes,hazma phakki;phakki
+FIGS-IN-OLIVE-230-G,Figs in Olive,Herbal Blends,230,G,1750,yes,anjeer zaitoon;figs olive
+APPLE-CIDER-VINEGAR,Apple Cider Vinegar,Herbal Blends,,,,no,acv;seb ka sirka
+GREEN-GRAPES-VINEGAR-250-ML,Green Grapes Vinegar,Herbal Blends,250,ML,500,yes,angoor ka sirka
+JAMUN-VINEGAR-250-ML,Fresh Jamun Vinegar,Herbal Blends,250,ML,600,yes,jamun ka sirka
+HEART-CARE-TONIC,Heart Care Tonic,Herbal Blends,,,,no,heart tonic
+DESI-GHEE-1-KG,Desi Ghee,Kitchen Essentials,1,KG,3300,yes,desi ghee;ghee;دیسی گھی
+DESI-GHEE-700-G,Desi Ghee,Kitchen Essentials,700,G,2400,yes,desi ghee;ghee;دیسی گھی
+DESI-GHEE-500-G,Desi Ghee,Kitchen Essentials,500,G,1700,yes,desi ghee;ghee;دیسی گھی
+HONEY-SIDR-LARGE-BEE-950-G,Honey Sidr Beri (Large Bee),Kitchen Essentials,950,G,4700,yes,shehad;beri ka shehad;sidr honey;honey;شہد
+HONEY-SIDR-LARGE-BEE-450-G,Honey Sidr Beri (Large Bee),Kitchen Essentials,450,G,2250,yes,shehad;beri ka shehad;sidr honey;honey;شہد
+HONEY-SIDR-LARGE-BEE-150-G,Honey Sidr Beri (Large Bee),Kitchen Essentials,150,G,750,yes,shehad;beri ka shehad;sidr honey;honey;شہد
+HONEY-SIDR-SMALL-BEE-950-G,Honey Sidr Beri (Small Bee),Kitchen Essentials,950,G,5700,yes,shehad;chhoti makhi ka shehad;sidr honey;honey;شہد
+HONEY-SIDR-SMALL-BEE-450-G,Honey Sidr Beri (Small Bee),Kitchen Essentials,450,G,2700,yes,shehad;chhoti makhi ka shehad;sidr honey;honey;شہد
+HONEY-SIDR-SMALL-BEE-150-G,Honey Sidr Beri (Small Bee),Kitchen Essentials,150,G,900,yes,shehad;chhoti makhi ka shehad;sidr honey;honey;شہد
+GURR-1-KG,Gurr (Jaggery),Kitchen Essentials,1,KG,360,yes,gur;gurr;jaggery
+PINK-SALT-1-KG,Pink Himalayan Salt,Kitchen Essentials,1,KG,120,yes,pink namak;himalayan salt
+BESAN-1-KG,Besan,Kitchen Essentials,1,KG,380,yes,besan;chane ka atta;gram flour
+SUGAR-FREE-AATA-1-KG,Sugar Free Aata,Kitchen Essentials,1,KG,400,yes,sugar free atta;sugar free aata
+MULTI-GRAIN-AATA-1-KG,Multi Grain Aata,Kitchen Essentials,1,KG,400,yes,multigrain atta;multi grain aata
+KAALA-NAMAK-1-KG,Kaala Namak,Kitchen Essentials,1,KG,160,yes,kala namak;black salt
+BASMATI-SUPER-RICE-1-KG,Basmati Super Rice,Rice,1,KG,380,yes,basmati;chawal;super basmati;چاول
+TOTA-RICE-1-KG,Tota Rice,Rice,1,KG,240,yes,tota chawal;broken rice
+DAAGHI-RICE-1-KG,Daaghi Rice,Rice,1,KG,340,yes,daghi chawal
+ALMOND-250-G,Almond,Dry Fruits & Nuts,250,G,950,yes,badam;almonds;بادام
+CASHEW-SALTED-250-G,Cashew (salted),Dry Fruits & Nuts,250,G,950,yes,kaju;cashew
+DRY-APRICOT-250-G,Dry Apricot,Dry Fruits & Nuts,250,G,250,yes,khubani;khushk khubani
+GOLDEN-RAISINS-250-G,Golden Raisins (Munakka),Dry Fruits & Nuts,250,G,350,yes,munakka;golden kishmish
+DRY-FIGS-250-G,Dry Figs,Dry Fruits & Nuts,250,G,800,yes,anjeer
+PISTACHIO-250-G,Pistachio,Dry Fruits & Nuts,250,G,2500,yes,pista
+PISTACHIO-SHELL-SALTED,Pistachio with shell (salted),Dry Fruits & Nuts,,,,no,namkeen pista;chilke wala pista
+PUMPKIN-SEEDS-250-G,Pumpkin Seeds,Dry Fruits & Nuts,250,G,600,yes,kaddu ke beej
+RAISINS-250-G,Raisins,Dry Fruits & Nuts,250,G,400,yes,kishmish
+SUNFLOWER-SEEDS-250-G,Sunflower Seeds,Dry Fruits & Nuts,250,G,400,yes,surajmukhi ke beej
+WALNUT-250-G,Walnut,Dry Fruits & Nuts,250,G,800,yes,akhrot
+ROASTED-CHANNAY-250-G,Roasted Channay,Dry Fruits & Nuts,250,G,170,yes,bhune chane;chane
+BLACK-SEED-250-G,Black Seed,Seasonal Health,250,G,350,yes,kalonji
+BLACK-SESAME-SEEDS-250-G,Black Sesame Seeds,Seasonal Health,250,G,250,yes,kale til
+CHIA-SEED-250-G,Chia Seed,Seasonal Health,250,G,400,yes,chia
+FLAX-SEED-250-G,Flax Seed,Seasonal Health,250,G,150,yes,alsi
+GOND-KATEERA-250-G,Gond Kateera,Seasonal Health,250,G,500,yes,gond katira
+ISPAGHOL-CHILKA-250-G,Ispaghol Chilka,Seasonal Health,250,G,1050,yes,isabgol;ispaghol chilka;psyllium
+ISPAGHOL-SAALIM-250-G,Ispaghol Saalim,Seasonal Health,250,G,320,yes,sabut isabgol
+KHASHKHASH-250-G,Khashkhash,Seasonal Health,250,G,400,yes,khaskhas;poppy seeds
+MAGHAZ-KADDU-250-G,Maghaz Kaddu,Seasonal Health,250,G,600,yes,kaddu ka maghaz
+MAGHAZ-KHARBUZA-250-G,Maghaz Kharbuza,Seasonal Health,250,G,700,yes,kharbuze ka maghaz
+PHOOL-MAKHANAY-250-G,Phool Makhanay,Seasonal Health,250,G,1300,yes,makhane;fox nuts
+SAAGUDANA-250-G,SaaguDana,Seasonal Health,250,G,170,yes,sabudana;sago
+SESAME-SEEDS-250-G,Sesame Seeds,Seasonal Health,250,G,200,yes,til
+TUKHM-E-BALANGA-250-G,Tukhm e Balanga,Seasonal Health,250,G,330,yes,tukh malanga;basil seeds
+GULQAND-1-KG,Gulqand,Murabba,1,KG,500,no,gulkand
+GULQAND-500-G,Gulqand,Murabba,500,G,280,no,gulkand
+CHAAT-MASALA-120-G,Chaat Masala,Mix Masalas,120,G,200,yes,chat masala
+GARAM-MASALA-POWDER-250-G,Garam Masala Powder,Mix Masalas,250,G,650,yes,garam masala pisa hua
+GARAM-MASALA-SABIT-250-G,Garam Masala Sabit,Mix Masalas,250,G,650,yes,sabut garam masala
+HAANDI-MASALA-250-G,Haandi Masala,Mix Masalas,250,G,500,yes,handi masala
+SAALAN-KHUSHBU-MASALA-100-G,Saalan Khushbu Masala,Mix Masalas,100,G,400,yes,salan masala
+AALU-BUKHARA-KABULI-250-G,Aalu Bukhara Kabuli (Sour),Spices,250,G,500,yes,aloo bukhara
+AJWAIN-250-G,Ajwain,Spices,250,G,150,yes,ajwain;carom
+ANAAR-DAANA-MEETHA,Anaar Daana (Meetha),Spices,,,,no,meetha anardana
+ANAAR-DAANA-KHATTA-250-G,Anaar Daana (Khatta),Spices,250,G,800,yes,anardana;khatta anardana
+BADYAN-KHATAYI-250-G,Badyan Khatayi,Spices,250,G,450,yes,badiyan;star anise
+DAAR-CHEENI-INDIAN-250-G,Daar Cheeni (Indian),Spices,250,G,330,yes,dalchini;cinnamon
+DAAR-CHEENI-SALON-250-G,Daar Cheeni (Salon),Spices,250,G,600,yes,dalchini salon;ceylon cinnamon
+DHANIA-SAABIT-250-G,Dhania Saabit,Spices,250,G,210,yes,sabut dhania;coriander seeds
+HALDI-250-G,Haldi,Spices,250,G,320,yes,haldi;turmeric;ہلدی
+HEENG-10-G,Heeng,Spices,10,G,130,yes,hing;asafoetida
+ILAICHI-SABZ-100-G,Ilaichi (Sabz),Spices,100,G,1430,yes,hari ilaichi;choti ilaichi;green cardamom
+ILAICHI-BARI-250-G,Ilaichi (Bari),Spices,250,G,1250,yes,bari ilaichi;black cardamom
+ILAICHI-BARI-INDIAN-250-G,Ilaichi (Bari) Indian,Spices,250,G,2100,yes,indian bari ilaichi
+IMLI-250-G,Imli,Spices,250,G,150,yes,imli;tamarind
+JAIFAL-250-G,Jaifal,Spices,250,G,600,yes,jaiphal;nutmeg
+JALVATRI-250-G,Jalvatri,Spices,250,G,2500,yes,javitri;mace
+KABAB-CHEENI-250-G,Kabab Cheeni,Spices,250,G,400,yes,kabab chini
+KALI-MIRCH-250-G,Kali Mirch,Spices,250,G,800,yes,kali mirch;black pepper
+LOUNG-250-G,Loung,Spices,250,G,900,yes,laung;cloves
+LOUNG-INDIAN-250-G,Loung Indian,Spices,250,G,1200,yes,indian laung
+MEETHA-SODA-250-G,Meetha Soda,Spices,250,G,50,yes,baking soda
+METHI-DANA-250-G,Methi Dana,Spices,250,G,450,yes,methi;fenugreek
+METHI-QASURI-250-G,Methi Qasuri,Spices,250,G,200,yes,kasuri methi
+METHRAY-250-G,Methray,Spices,250,G,130,yes,methre
+MIRCH-DHARA-250-G,Mirch Dhara,Spices,250,G,300,yes,dhara mirch
+MIRCH-GOL-250-G,Mirch Gol,Spices,250,G,300,yes,gol mirch
+MIRCH-KASHMIRI-250-G,Mirch Kashmiri,Spices,250,G,320,yes,kashmiri mirch
+MIRCH-POWDER-250-G,Mirch Powder,Spices,250,G,320,yes,lal mirch;red chilli powder
+MISRI-250-G,Misri,Spices,250,G,150,yes,mishri
+RAI-DANA-250-G,Rai Dana,Spices,250,G,500,yes,rai;mustard seeds
+SAFED-MIRCH-250-G,Safed Mirch,Spices,250,G,1250,yes,white pepper
+SOUNF-250-G,Sounf,Spices,250,G,200,yes,saunf;fennel
+TEZZ-PATTA-250-G,Tezz Patta,Spices,250,G,320,yes,tez patta;bay leaf
+ZAAFRAN-1-G,Zaafran,Spices,1,G,400,yes,zafran;saffron
+ZEERA-250-G,Zeera,Spices,250,G,420,yes,zeera;jeera;cumin;زیرہ
+AAMLA-100-G,Aamla,Hair & Body Care,100,G,200,yes,amla
+REETHA-250-G,Reetha,Hair & Body Care,250,G,130,yes,ritha;soapnut
+SHIKA-KAI-250-G,Shika Kai,Hair & Body Care,250,G,200,yes,shikakai
+ROSEMARY-250-G,Rosemary,Hair & Body Care,250,G,630,yes,rosemary
+PHOOL-GULAB-250-G,Phool Gulab,Hair & Body Care,250,G,170,yes,gulab ke phool;rose petals
+MULTANI-MITTI-250-G,Multani Mitti,Hair & Body Care,250,G,50,yes,multani mitti;fullers earth
+ZARSHAK-100-G,Zarshak,Hair & Body Care,100,G,300,yes,zereshk;barberry
+HAREER-250-G,Hareer,Hair & Body Care,250,G,200,yes,harad;harar
+KALI-HAREER-250-G,Kali Hareer,Hair & Body Care,250,G,500,yes,kali harad
+BAHERA-250-G,Bahera,Hair & Body Care,250,G,160,yes,baheda
+PHITKARI-250-G,Phitkari,Hair & Body Care,250,G,120,yes,alum
