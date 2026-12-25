@@ -560,3 +560,37 @@ def test_tools_are_scoped_per_business(db_session, monkeypatch):
 
     result = run_tool("get_order_status", '{"order_id": "ORD-1001"}', db_session)
     assert "Unknown tool" in result["error"]
+def test_catalog_upload_previews_and_guards_removals(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "test-token")
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    headers = {"X-Admin-Token": "test-token"}
+
+    def upload(csv_text, **params):
+        return client.post(
+            "/admin/catalog", headers=headers, params=params,
+            files={"file": ("rates.csv", csv_text.encode("utf-8"), "text/csv")},
+        )
+
+    full = CSV_HEADER + (
+        "ZEERA-250-G,Zeera,Spices,250,G,420,yes,jeera\n"
+        "HALDI-250-G,Haldi,Spices,250,G,320,yes,haldi\n"
+    )
+    assert upload(full).status_code == 200
+
+    partial = CSV_HEADER + "ZEERA-250-G,Zeera,Spices,250,G,450,yes,jeera\n"
+
+    preview = upload(partial, dry_run="true").json()
+    assert preview["applied"] is False
+    assert preview["summary"]["removed"] == 1
+    assert preview["price_changes"] == [{"product_id": "ZEERA-250-G", "old": 420, "new": 450}]
+    assert len(client.get("/products").json()["products"]) == 2
+
+    assert upload(partial).status_code == 409
+
+    assert upload(partial, confirm_removals="true").status_code == 200
+    assert len(client.get("/products").json()["products"]) == 1
+    
+def test_store_words_detect_roman_urdu():
+    assert crew_service.detect_reply_language("desi ghee aadha kilo?").startswith("Roman Urdu")
+    assert crew_service.detect_reply_language("shehad chhoti makhi wala").startswith("Roman Urdu")
+    assert crew_service.detect_reply_language("How much is desi ghee 1 kg?").startswith("English")

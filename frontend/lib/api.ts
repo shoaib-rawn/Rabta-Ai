@@ -73,3 +73,37 @@ export function deleteHistory(sessionId: string) {
     method: "DELETE",
   });
 }
+export type Product = {
+  product_id: string;
+  name: string;
+  category: string;
+  size: string | null;
+  price: number | null;
+  in_stock: boolean;
+};
+
+export type ProductsResponse = { products: Product[]; categories: string[] };
+
+export function getProducts(query = "", category: string | null = null) {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  if (category) params.set("category", category);
+  const suffix = params.toString() ? `?${params}` : "";
+  return request<ProductsResponse>(`/products${suffix}`);
+}
+export type BusinessInfo = {
+  id: string;
+  display_name: string;
+  tagline: string | null;
+  city: string | null;
+  address: string | null;
+  whatsapp: string | null;
+  website: string | null;
+  currency: string;
+  price_note: string | null;
+  is_demo: boolean;
+};
+
+export function getBusiness() {
+  return request<BusinessInfo>("/business");
+}

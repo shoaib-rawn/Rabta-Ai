@@ -40,7 +40,9 @@ ROMAN_URDU_WORDS = {
     "hai", "hain", "kya", "kyun", "kaise", "kab", "kahan", "kitna", "kitni", "kitne",
     "mera", "meri", "mere", "mujhe", "aap", "hum", "nahi", "nai", "karna", "karun",
     "karen", "raha", "rahi", "gaya", "gayi", "nikla", "chahiye", "wala", "wali",
-    "liye", "bhi", "aur", "ayega", "milega", "sakta", "sakti",
+    "liye", "bhi", "aur", "ayega", "milega", "sakta", "sakti","aadha", "adha", "pao", "paao", "wala", "wali", "wale",
+    "shehad", "sarson", "tel", "chawal", "makhi", "chhoti", "choti",
+    "milta", "milti", "milega", "chahiye", "kitne", "kitna", "kitni",
 }
 
 
