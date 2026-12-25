@@ -8,5 +8,6 @@
   "website": null,
   "currency": "PKR",
   "price_note": null,
-  "is_demo": true
+  "is_demo": true,
+    "tools": ["get_order_status", "search_policies"]
 }

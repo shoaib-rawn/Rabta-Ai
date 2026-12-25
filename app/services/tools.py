@@ -2,7 +2,8 @@ import json
 import os
 import re
 from datetime import date, timedelta
-
+from app.services.business import current_business
+from app.services.product_search import search_catalog
 from sqlalchemy.orm import Session
 
 from app.models import Order
@@ -95,7 +96,16 @@ def search_policies(db: Session, query: str) -> dict:
             for item in results
         ],
     }
+def search_products(db: Session, query: str) -> dict:
+    query = str(query).strip()
+    if not query or len(query) > MAX_QUERY_LENGTH:
+        return {"found": False, "error": "Please provide a short product name."}
 
+    business = current_business()
+    result = search_catalog(db, business["id"], query)
+    if result.get("found"):
+        result["price_note"] = business.get("price_note")
+    return result
 
 ORDER_STATUS_TOOL = {
     "type": "function",
@@ -146,19 +156,48 @@ SEARCH_POLICIES_TOOL = {
     },
     "strict": True
 }
-
-TOOLS = [ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL]
+SEARCH_PRODUCTS_TOOL = {
+    "type": "function",
+    "name": "search_products",
+    "description": (
+        "Search the store's current rate list for products, sizes, prices and stock. "
+        "Use this for ANY question about a product or its price. Pass the customer's own words, "
+        "including the size if they gave one, for example 'taramira oil 250 ml', "
+        "'sarson ka tel 1 litre' or 'aadha kilo desi ghee'. Returns matching products with "
+        "product_id, size, price and in_stock, whether the requested size was found, and a price note."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "The customer's product words, with the size if given."
+            }
+        },
+        "required": ["query"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+TOOLS = [ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL, SEARCH_PRODUCTS_TOOL]
 
 TOOL_FUNCTIONS = {
     "get_order_status": get_order_status,
     "search_policies": search_policies,
+    "search_products": search_products,
 }
 
 
+def business_tools():
+    allowed = set(current_business().get("tools", []))
+    return [tool for tool in TOOLS if tool["name"] in allowed]
+
+
 def run_tool(name: str, raw_arguments: str, db: Session) -> dict:
+    allowed = {tool["name"] for tool in business_tools()}
     tool_function = TOOL_FUNCTIONS.get(name)
 
-    if tool_function is None:
+    if tool_function is None or name not in allowed:
         return {"error": f"Unknown tool: {name}"}
 
     try:

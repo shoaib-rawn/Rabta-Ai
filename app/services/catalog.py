@@ -1,7 +1,7 @@
 import csv
 import io
 import re
-
+from sqlalchemy import or_
 from app.models import Product
 
 REQUIRED_COLUMNS = (
@@ -107,3 +107,57 @@ def import_catalog(db, business, rows):
         db.rollback()
         raise
     return len(rows)
+def escape_like(text):
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def size_label(product):
+    if product.size_value is None:
+        return None
+    value = int(product.size_value) if product.size_value.is_integer() else product.size_value
+    return f"{value} {product.size_unit}"
+
+
+def product_to_dict(product):
+    return {
+        "product_id": product.id,
+        "name": product.name,
+        "category": product.category,
+        "size": size_label(product),
+        "price": product.price,
+        "in_stock": product.in_stock,
+    }
+
+
+def list_products(db, business, query=None, category=None, limit=200):
+    statement = db.query(Product).filter(Product.business == business)
+
+    if category:
+        statement = statement.filter(Product.category == category)
+
+    if query and query.strip():
+        pattern = f"%{escape_like(query.strip())}%"
+        statement = statement.filter(or_(
+            Product.name.ilike(pattern, escape="\\"),
+            Product.aliases.ilike(pattern, escape="\\"),
+            Product.category.ilike(pattern, escape="\\"),
+            Product.id.ilike(pattern, escape="\\"),
+        ))
+
+    products = (
+        statement.order_by(Product.category, Product.name, Product.price)
+        .limit(limit)
+        .all()
+    )
+    return [product_to_dict(product) for product in products]
+
+
+def list_categories(db, business):
+    rows = (
+        db.query(Product.category)
+        .filter(Product.business == business)
+        .distinct()
+        .order_by(Product.category)
+        .all()
+    )
+    return [row[0] for row in rows]

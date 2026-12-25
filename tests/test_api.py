@@ -2,6 +2,8 @@ import json
 from datetime import date
 from pathlib import Path
 import pytest
+from app.services.product_search import parse_size, search_catalog
+from app.services.tools import business_tools
 from app.models import Job, KnowledgeChunk, Order, Product
 from app.services.catalog import CatalogError, import_catalog, parse_catalog_csv
 from scripts.eval_complaints import finding_ok
@@ -203,8 +205,8 @@ def test_tool_invalid_id(db_session):
     assert result["found"] is False
     assert "Invalid" in result["error"]
 
-
-def test_run_tool_valid(db_session):
+def test_run_tool_valid(db_session, monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "pakshop")
     result = run_tool("get_order_status", '{"order_id": "ORD-1001"}', db_session)
     assert result["found"] is True
 
@@ -499,3 +501,62 @@ def test_admin_catalog_upload(client, monkeypatch):
     )
     assert response.status_code == 422
     assert "Line 2" in response.json()["detail"]["errors"][0]
+def test_products_search_uses_aliases(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "test-token")
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    csv_text = CSV_HEADER + (
+        "ZEERA-250-G,Zeera,Spices,250,G,420,yes,jeera;cumin\n"
+        "MUSTARD-OIL-1-L,Mustard Oil,Cold Pressed Oils,1,L,800,yes,sarson ka tel;sarson\n"
+    )
+    client.post(
+        "/admin/catalog", headers={"X-Admin-Token": "test-token"},
+        files={"file": ("rates.csv", csv_text.encode("utf-8"), "text/csv")},
+    )
+
+    data = client.get("/products", params={"q": "jeera"}).json()
+    assert [p["product_id"] for p in data["products"]] == ["ZEERA-250-G"]
+    assert data["products"][0]["size"] == "250 G"
+
+    data = client.get("/products", params={"q": "sarson"}).json()
+    assert data["products"][0]["price"] == 800
+    assert sorted(data["categories"]) == ["Cold Pressed Oils", "Spices"]
+
+    assert client.get("/products", params={"q": "%"}).json()["products"] == []
+def test_parse_size_understands_urdu_and_units():
+    assert parse_size("taramira oil 250 ml")[:2] == (250.0, "ML")
+    assert parse_size("sarson ka tel 1 litre")[:2] == (1000.0, "ML")
+    assert parse_size("aadha kilo desi ghee")[:2] == (500.0, "G")
+    assert parse_size("shehad")[:2] == (None, None)
+
+
+def test_search_catalog_finds_alias_and_size(db_session):
+    rows = parse_catalog_csv(CSV_HEADER + (
+        "MUSTARD-OIL-1-L,Mustard Oil,Cold Pressed Oils,1,L,800,yes,sarson ka tel;sarson\n"
+        "MUSTARD-OIL-500-ML,Mustard Oil,Cold Pressed Oils,500,ML,400,yes,sarson ka tel;sarson\n"
+        "DESI-GHEE-500-G,Desi Ghee,Kitchen Essentials,500,G,1700,yes,desi ghee;ghee\n"
+        "DESI-GHEE-1-KG,Desi Ghee,Kitchen Essentials,1,KG,3300,yes,desi ghee;ghee\n"
+        "TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,400,yes,taramira\n"
+    ))
+    import_catalog(db_session, "naturesfresh", rows)
+
+    result = search_catalog(db_session, "naturesfresh", "sarson ka tel 1 litre")
+    assert [m["product_id"] for m in result["matches"]] == ["MUSTARD-OIL-1-L"]
+    assert result["size_matched"] is True
+
+    result = search_catalog(db_session, "naturesfresh", "aadha kilo desi ghee")
+    assert result["matches"][0]["product_id"] == "DESI-GHEE-500-G"
+
+    result = search_catalog(db_session, "naturesfresh", "taramira 5 litre")
+    assert result["size_matched"] is False
+    assert result["matches"][0]["product_id"] == "TARAMIRA-OIL-250-ML"
+
+    assert search_catalog(db_session, "naturesfresh", "pizza")["found"] is False
+
+
+def test_tools_are_scoped_per_business(db_session, monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    names = {tool["name"] for tool in business_tools()}
+    assert names == {"search_products", "search_policies"}
+
+    result = run_tool("get_order_status", '{"order_id": "ORD-1001"}', db_session)
+    assert "Unknown tool" in result["error"]

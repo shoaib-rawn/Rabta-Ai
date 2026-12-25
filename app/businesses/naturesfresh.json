@@ -8,5 +8,6 @@
   "website": "https://www.naturesfreshpk.com",
   "currency": "PKR",
   "price_note": "Prices are for December 2026 and may change. Please confirm before ordering.",
-  "is_demo": false
+  "is_demo": false,
+  "tools": ["search_products", "search_policies"]
 }

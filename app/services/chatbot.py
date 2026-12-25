@@ -3,7 +3,7 @@ import os
 import re
 import time
 from pathlib import Path
-
+from app.services.tools import TOOLS, business_tools, run_tool
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -132,7 +132,7 @@ def generate_response(message, history=None, db=None):
             **model_options(),
             instructions=instructions,
             input=input_items,
-            tools=TOOLS,
+             tools=business_tools(),
         )
         usage = response.usage
         print(
