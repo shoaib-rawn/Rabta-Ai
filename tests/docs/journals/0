@@ -1,0 +1,320 @@
+Haan, aap sahi keh rahe hain, wo abhi tak **bana hi nahi** tha. 😊 Ye raha **Journal 0**: bunyaadi cheezon ki sheet, aur har cheez aap ke **apne project** se jori hui hai, taa ke yaad rakhna aasaan ho.
+
+---
+
+# 📓 Journal 0: Bunyaadi Sheet (CS Fundamentals)
+
+## 📌 Ek line mein
+
+> AI ke sawalon se pehle interviewer aksar **bunyaad** check karta hai: HTTP, REST, SQL, Python, Git aur thora sa OOP. Ye sheet unhi sawalon ke liye hai, aur har jawab ke saath **"mere project mein kahan"** bhi likha hai.
+
+---
+
+## 🌐 1. HTTP aur REST
+
+### HTTP methods
+
+| Method     | Kaam                           | Idempotent?      | Mere project mein                  |
+| ---------- | ------------------------------ | ---------------- | ---------------------------------- |
+| **GET**    | Parhna                         | ✅ Haan          | `GET /history/{id}`                |
+| **POST**   | Banana ya koi kaam shuru karna | ❌ Nahi          | `POST /chat`, `POST /complaints`   |
+| **PUT**    | Poori cheez badalna            | ✅ Haan          | —                                  |
+| **PATCH**  | Thora sa badalna               | Aam tor par nahi | `PATCH /conversations/{id}/rating` |
+| **DELETE** | Mitana                         | ✅ Haan          | `DELETE /history/{id}`             |
+
+**Idempotent** ka matlab hai ke ek dafa karo ya das dafa, nateeja **wahi**. Isi liye Day 6 mein delete par 404 ko kamyabi maana.
+
+### Status codes (sab se ahem)
+
+| Code                      | Matlab                                      | Mere project mein                   |
+| ------------------------- | ------------------------------------------- | ----------------------------------- |
+| **200** OK                | Kamyab                                      | Aam jawab                           |
+| **201** Created           | Nayi cheez bani                             | —                                   |
+| **202** Accepted          | Darkhwast mili, kaam abhi baqi              | `POST /jobs`, `POST /complaints`    |
+| **400** Bad Request       | Ghalat darkhwast                            | Ghalat file ki qism                 |
+| **401** Unauthorized      | **Pehchaan** nahi hui (login ya key ghalat) | Groq ki ghalat key                  |
+| **403** Forbidden         | Pehchaan hui, lekin **ijazat** nahi         | —                                   |
+| **404** Not Found         | Cheez mojood nahi                           | Na milne wali job                   |
+| **409** Conflict          | Cheez ghalat haal mein                      | Do dafa approve karna               |
+| **413** Payload Too Large | Bohat bari                                  | 100 KB se bari file                 |
+| **422** Unprocessable     | Shakal theek, lekin data ghalat             | Pydantic: khaali message, rating 10 |
+| **429** Too Many Requests | Had se zyada requests                       | Groq ki 8,000 tokens fi minute      |
+| **500** Server Error      | Server mein ghalti                          | —                                   |
+
+⭐ **401 vs 403** interview ka pasandeeda sawal hai: 401 ka matlab "tum kaun ho?", aur 403 ka matlab "pata hai tum kaun ho, lekin tumhein ijazat nahi".
+
+### REST ke usool
+
+- URL mein **cheezon ke naam** (nouns): `/conversations/{id}`, `/jobs/{id}`
+- Kaam **method** batata hai, URL nahi: `DELETE /history/{id}`, na ke `/deleteHistory`
+- **Stateless:** har request apni maloomat khud laati hai, isi liye har baar `session_id` bhejte hain
+- Jawab **JSON** mein, aur sahi **status code** ke saath
+
+### Jab URL likh kar Enter dabate ho, to kya hota hai? (mashhoor sawal)
+
+```
+1. DNS:       naam (rabta-ai.vercel.app) → IP address
+2. Rabta:     TCP connection, aur HTTPS ke liye TLS (taala)
+3. Request:   browser GET bhejta hai
+4. Server:    jawab banata hai (HTML ya JSON)
+5. Browser:   page dikhata hai, aur JavaScript chalata hai
+```
+
+### CORS (chhota sa yaad)
+
+Browser ka qanoon: ek origin ki website doosre origin ke API ko **tab hi** parh sakti hai jab server ijazat de (`access-control-allow-origin`). Mere project mein `localhost:3000` → `localhost:8000`.
+
+---
+
+## 🗄️ 2. SQL
+
+### Bunyaadi query
+
+```sql
+SELECT session_id, message, rating
+FROM conversations
+WHERE rating IS NOT NULL
+ORDER BY created_at DESC
+LIMIT 5;
+```
+
+| Hissa      | Kaam                              |
+| ---------- | --------------------------------- |
+| `SELECT`   | Kaunse columns                    |
+| `FROM`     | Kaunsi table                      |
+| `WHERE`    | Kaunsi rows (filter)              |
+| `ORDER BY` | Tarteeb (`DESC` = bare se chhote) |
+| `LIMIT`    | Kitni rows                        |
+
+### GROUP BY (Day 9 ke admin numbers isi se banenge!)
+
+```sql
+SELECT session_id, COUNT(*) AS total_messages
+FROM conversations
+GROUP BY session_id
+HAVING COUNT(*) > 3;
+```
+
+- `GROUP BY`: ek jaisi rows ko **ek group** mein
+- `COUNT`, `AVG`, `SUM`, `MAX`: har group ka hisaab
+- **`WHERE` vs `HAVING`:** `WHERE` grouping se **pehle** rows chhaanta hai, aur `HAVING` grouping ke **baad** groups chhaanta hai
+
+```sql
+SELECT AVG(rating) FROM conversations WHERE rating IS NOT NULL;   -- average rating
+```
+
+### JOIN
+
+Do tables ko ek column se jorna. Misaal (v2 ke `businesses` ke saath):
+
+```sql
+SELECT b.name, COUNT(c.id) AS chats
+FROM businesses b
+LEFT JOIN conversations c ON c.business_id = b.id
+GROUP BY b.name;
+```
+
+| JOIN           | Kya lautata hai                                                             |
+| -------------- | --------------------------------------------------------------------------- |
+| **INNER JOIN** | Sirf wo rows jo **dono** tables mein mel khayen                             |
+| **LEFT JOIN**  | Baayein table ki **saari** rows, aur daayein se jo mile (na mile to `NULL`) |
+
+Upar ki query mein `LEFT JOIN` is liye ke **bina chats** wala business bhi list mein aaye, `0` ke saath.
+
+### Doosri ahem baatein
+
+| Cheez             | Matlab                               | Mere project mein                                                      |
+| ----------------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| **Primary key**   | Har row ki unique pehchaan           | `orders.id = "ORD-1001"`                                               |
+| **Foreign key**   | Doosri table ki row ki taraf ishara  | v2: `conversations.business_id`                                        |
+| **Index**         | Dhoondne ko tez karta hai            | `session_id` par `index=True`                                          |
+| **Transaction**   | Kai kaam, ya **sab** ya **koi nahi** | Atomic indexing: commit ya rollback                                    |
+| **SQL injection** | User ka text SQL ka hissa ban jaye   | ORM khud **parameters** use karta hai. Kabhi f-string se SQL mat banao |
+
+---
+
+## 🐍 3. Python
+
+### Data types
+
+| Type    | Khaas baat                    | Mere project mein             |
+| ------- | ----------------------------- | ----------------------------- |
+| `list`  | Tarteeb, badal sakti hai      | Messages ki history           |
+| `tuple` | Tarteeb, **badal nahi** sakti | `(source, heading)` eval mein |
+| `set`   | Sirf unique, tez dhoondna     | `ROMAN_URDU_WORDS`            |
+| `dict`  | Key → value, tez dhoondna     | `TOOL_FUNCTIONS` (registry)   |
+
+### Comprehension
+
+```python
+words = [w for w in text.lower().split() if w not in STOP_WORDS]
+```
+
+### `*args` aur `**kwargs`
+
+```python
+return tool_function(db, **arguments)    # dict ko function ke arguments bana diya
+```
+
+`**arguments` `{"order_id": "ORD-1001"}` ko `order_id="ORD-1001"` bana deta hai.
+
+### Decorator
+
+Ek function jo doosre function ko **lapet** kar us mein kuch jorta hai.
+
+```python
+import time
+
+
+def timed(func):
+    def wrapper(*args, **kwargs):
+        started = time.perf_counter()
+        result = func(*args, **kwargs)
+        print(f"[TIME] {func.__name__}: {time.perf_counter() - started:.2f}s")
+        return result
+    return wrapper
+
+
+@timed
+def generate_response(message):
+    ...
+```
+
+Mere project mein `@router.post("/chat")` aur `@app.get("/health")` bhi decorators hain.
+
+### Generator aur `yield`
+
+```python
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db          # yahan ruko, db do, kaam ke baad wapis aao
+    finally:
+        db.close()        # lazmi chalega
+```
+
+### `async` / `await`
+
+- `async def`: function **intezar** ke dauran baqi kaam ko chalne deta hai
+- `await`: "is kaam ka intezar karo, lekin server ko mat roko"
+- Mere project mein `async` endpoint ke andar sync AI call ke liye `run_in_threadpool`, warna poora server ruk jata
+
+### Errors
+
+```python
+try:
+    ...
+except Exception as error:
+    traceback.print_exc()        # poori tafseel sirf server par
+finally:
+    ...                          # hamesha chalega
+```
+
+### Chhoti magar ahem
+
+| Cheez                         | Matlab                                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `with` / context manager      | Kholo, kaam karo, **khud** band karo (`lifespan` bhi isi qism ka hai)                  |
+| Type hints (`str`, `dict`)    | Code samajhna aasaan, aur Pydantic inhi se validation karta hai                        |
+| `if __name__ == "__main__":`  | File seedhi chalao to ye chale, import ho to nahi                                      |
+| `python -m app.seed`          | File ko **package** ka hissa maan kar chalao, taa ke `from app...` imports kaam karein |
+| Virtual environment (`.venv`) | Har project ki **apni** libraries                                                      |
+
+---
+
+## 🟨 4. JavaScript / TypeScript (thora sa)
+
+| Cheez                       | Matlab                                          | Mere project mein                                |
+| --------------------------- | ----------------------------------------------- | ------------------------------------------------ |
+| `const` / `let`             | `const` badal nahi sakta, `let` badal sakta hai | Har jagah                                        |
+| Arrow function              | `(x) => x * 2`                                  | `onClick={() => onRate(5)}`                      |
+| `async` / `await` + `fetch` | Network ka intezar                              | `lib/api.ts`                                     |
+| Spread `...`                | Copy bana kar kuch jorna                        | `{ ...m, rating }`                               |
+| `?.`                        | Mojood ho to hi aage jao                        | `bottomRef.current?.scrollIntoView()`            |
+| `??`                        | `null` ya `undefined` ho to default             | `NEXT_PUBLIC_API_URL ?? "http://localhost:8000"` |
+| Union type                  | Kuch tay values mein se ek                      | `"user" \| "assistant"`                          |
+| Generic `<T>`               | Type bulane wala tay kare                       | `request<ChatResponse>(...)`                     |
+
+---
+
+## 🌿 5. Git
+
+| Command                     | Kaam                                            |
+| --------------------------- | ----------------------------------------------- |
+| `git init`                  | Naya repo                                       |
+| `git clone <url>`           | GitHub se copy                                  |
+| `git status`                | Kya badla? (har commit se pehle, `.env` check!) |
+| `git add .`                 | Tabdeeliyan tayyar karna                        |
+| `git commit -m "..."`       | Ek pakka qadam                                  |
+| `git push` / `git pull`     | GitHub par bhejna / se lena                     |
+| `git checkout -b feature/x` | Nayi branch                                     |
+| `git branch -d feature/x`   | Branch mitana                                   |
+| `git diff`                  | Kya badla, line by line                         |
+| `git checkout -- file`      | File ko pichli commit jaisa wapis               |
+| `git revert <commit>`       | Ek commit ka **ulta** commit, history mehfooz   |
+
+| Sawal                         | Jawab                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Merge vs squash vs rebase** | Merge: saare commits jaise hain. Squash: sab **ek** commit. Rebase: commits ko **seedhi line** mein dobara rakhna                    |
+| **Revert vs reset**           | Revert history ko **mehfooz** rakhta hai (naya ulta commit). Reset history ko **badal** deta hai, jo shared branch par khatarnak hai |
+| **Mera tareeqa**              | Har din ki ek branch → chhote commits → PR → khud review → merge → branch delete                                                     |
+
+---
+
+## 🧱 6. OOP (chaar sutoon)
+
+| Sutoon            | Matlab                                           | Mere project mein                                                   |
+| ----------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
+| **Encapsulation** | Andar ki tafseel chhupa kar ek saaf darwaza dena | `search_knowledge()` andar ka hisaab chhupata hai                   |
+| **Inheritance**   | Doosri class ki khoobiyan lena                   | `OrderStatusTool(BaseTool)`                                         |
+| **Polymorphism**  | Ek hi tareeqe se alag alag cheezein chalana      | Har CrewAI tool ka apna `_run`, lekin bulane ka tareeqa ek          |
+| **Abstraction**   | Kaam batao, tareeqa chhupao                      | `embed_texts()`: local ho ya OpenAI, bulane wale ko farq nahi parta |
+
+---
+
+## ⏱️ 7. Big-O (raftaar)
+
+| Big-O          | Matlab                           | Misaal                                               |
+| -------------- | -------------------------------- | ---------------------------------------------------- |
+| **O(1)**       | Data jitna bhi ho, ek jaisa waqt | `TOOL_FUNCTIONS.get(name)`                           |
+| **O(log n)**   | Har qadam par aadha              | Binary search                                        |
+| **O(n)**       | Har cheez ek dafa                | Mera brute-force RAG search                          |
+| **O(n log n)** | Achhi sorting                    | `scored.sort(...)`                                   |
+| **O(n²)**      | Loop ke andar loop               | Two Sum ka seedha tareeqa (dict se O(n) ho jata hai) |
+
+---
+
+## 🔐 8. Authentication ki bunyaad (agli class ki jhalak)
+
+| Cheez                | Matlab                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| **Authentication**   | Tum **kaun** ho? (login)                                                                  |
+| **Authorization**    | Tumhein **kya** karne ki ijazat hai? (roles)                                              |
+| **Password hashing** | Password ko kabhi seedha save nahi karte, balke ulta na hone wala "hash" (bcrypt, argon2) |
+| **JWT**              | Ek dastakhat wala token jis mein user ki pehchaan hoti hai                                |
+| **HttpOnly cookie**  | Aisi cookie jise JavaScript **parh nahi** sakta, aur XSS se mehfooz                       |
+
+---
+
+## ✍️ Khud check (jawab dekhe bagair)
+
+1. 401 aur 403 mein kya farq hai? Apne project se 401 ki misaal do.
+2. `WHERE` aur `HAVING` mein kya farq hai?
+3. `INNER JOIN` aur `LEFT JOIN` mein kya farq hai? Kab `LEFT` chahiye?
+4. `get_db` mein `yield` aur `finally` kyun hain?
+5. `set` mein dhoondna `list` se tez kyun hai?
+6. `git revert` shared branch par `git reset` se behtar kyun hai?
+
+## 🔁 Practice ka kaam (20 minute)
+
+1. **Beekeeper** mein `chatbot.db` khol kar ye 3 queries **khud** likhein:
+   - Har session ke kitne messages hain (`GROUP BY`)
+   - Average rating (`AVG`)
+   - Sab se nayi 5 baatein (`ORDER BY ... DESC LIMIT 5`)
+2. Upar wala `@timed` decorator **khud** likhein, aur ise kisi chhote function par chala kar dekhein.
+
+---
+
+Ise `notes/journals/00_basics.md` mein save kar lein. 📚
+
+Ab table mein Journal 0 ka haal **"✅ Mil chuka"** kar dein. Kal subah **"Journal 3"**, phir **"Day 7 start"**! 🚀

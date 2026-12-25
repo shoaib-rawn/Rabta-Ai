@@ -1,0 +1,184 @@
+# 📓 Journal 2: RAG (Retrieval-Augmented Generation)
+
+## 📌 Ek line mein
+
+> RAG ka matlab hai pehle documents mein se sahi tukra **dhoondo**, phir AI usi tukre ki madad se **jawab banaye**. Bilkul open-book exam ki tarah, jahan jawab yaaddasht se nahi, kitaab se aata hai.
+
+## 🗂️ Project mein kahan
+
+| Cheez               | File                                                                 | Din      |
+| ------------------- | -------------------------------------------------------------------- | -------- |
+| Kitaabein           | `app/knowledge/pakshop/*.md` (4 policies)                            | Day 4    |
+| Chunking            | `rag.py` → `chunk_markdown`, `split_long_text`                       | Day 4    |
+| Embeddings          | `rag.py` → `embed_texts`, `get_local_model`                          | Day 4    |
+| Fehrist (index)     | `models.py` → `KnowledgeChunk`, `index_knowledge.py`                 | Day 4    |
+| Talaash             | `rag.py` → `search_knowledge`, `cosine_similarity`                   | Day 4    |
+| RAG ka tool         | `tools.py` → `search_policies`, `crew_tools.py` → `PolicySearchTool` | Day 4, 5 |
+| Grounding ke qawaid | `prompts/pakshop_v4` → `v6`                                          | Day 4, 6 |
+| Imtihaan            | `eval/retrieval_cases.json`, `scripts/eval_retrieval.py`             | Day 4, 5 |
+| Warm-up             | `main.py` → `lifespan`                                               | Day 6    |
+
+## 🎤 Sawal aur jawab
+
+### 1. RAG kya hai?
+
+Do hisse hain: **retrieval** (sawal se milte julte tukre dhoondna) aur **generation** (un tukron ki madad se jawab banana). AI apni yaaddasht se nahi, **hamare documents** se jawab deta hai.
+
+### 2. Saari maloomat prompt mein ya fine-tuning ke bajaye RAG kyun?
+
+| Tareeqa         | Masla                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------- |
+| Sab prompt mein | Har sawal par saare documents jate hain (mehnga), aur prompt ki had bhi hoti hai        |
+| Fine-tuning     | Mehnga aur slow, aur policy badle to dobara training                                    |
+| **RAG** ✅      | Sirf zaroori tukre jate hain. Policy badle to sirf document badlo aur dobara index karo |
+
+Badalti rehne wali maloomat, jaise policies, ke liye RAG behtar hai.
+
+### 3. RAG ke do marhale kaunse hain?
+
+```
+INDEXING (ek baar):   documents → tukre → embeddings → database (17 tukre)
+RETRIEVAL (har baar): sawal → embedding → milte tukre (top 3) → AI → jawab
+```
+
+### 4. RAG se pehle baseline kyun liya? Kya mila? ⭐
+
+Behtari **saabit** karne ke liye. 3 policy sawalon par bot ne **2 par yaqeen se jhoot** bola:
+
+- "Delivery **hamesha** PKR 250, koi free delivery nahi" (overgeneralization)
+- Damaged item ki had "**7 din**", jabke asal had 48 ghante thi (conflation)
+
+RAG ke baad: **0/3 → 3/3** sahi, sahi zubaan mein aur source ke saath.
+
+### 5. Chunking kya hai? Tukre ka size kaise chuna?
+
+Documents ko chhote, mukammal tukron mein todna, taa ke har tukra **ek hi mauzoo** ho. Size ek trade-off hai: **chhota** ho to context kho jata hai, aur **bara** ho to faltu baatein aa jati hain aur matlab ghul jata hai. Main ne pehle **`##` headings** par toda, phir **120 alfaaz** ki had lagayi.
+
+### 6. Overlap kyun rakha?
+
+Taa ke sarhad par kata hua jumla **dono** tukron mein mukammal rahe:
+
+```python
+start = end - overlap     # 20 alfaaz peeche se agla tukra
+# Tukra 1: w0–w99,  Tukra 2: w80–w179
+```
+
+### 7. Har tukre mein document ka naam aur heading kyun jori?
+
+"Report it within 48 hours" akele mein bematlab hai. Heading jorne se tukra **khud mein mukammal** ho jata hai:
+
+```
+"Returns and Refunds Policy > Damaged or wrong item\nReport it within 48 hours..."
+```
+
+Ise **contextual chunk header** kehte hain.
+
+### 8. Embedding aur cosine similarity kya hain?
+
+**Embedding** text ka matlab numbers ki list mein hai (MiniLM mein **384 numbers**), jahan milte julte matlab wale texts paas paas hote hain. **Cosine similarity** do embeddings ka **zaviya** naapti hai: 1 ka matlab bilkul ek jaisa, aur 0 ka matlab koi talluq nahi.
+
+```python
+dot / (norm(a) * norm(b))
+```
+
+### 9. Keyword, semantic aur hybrid search mein kya farq hai?
+
+- **Keyword:** sirf wahi alfaaz. "Kharab" se "damaged" nahi milega.
+- **Semantic (embeddings):** **matlab** dhoondta hai, zubaanon ke paar bhi.
+- **Hybrid** (BM25 + embeddings): order ID jaise exact alfaaz bhi aur matlab bhi. Mere backlog mein hai.
+
+### 10. Roman Urdu ka sawal English document se kaise mila? Kamzori kya hai? ⭐
+
+Model **multilingual** hai (cross-lingual retrieval). Lekin **Roman Urdu mein kamzor** hai:
+
+```
+"damaged item kitne din mein report karna hai?"  → 0.382  (doosre tukre se faasla: 0.04)
+"how long to report damaged item"                → 0.589  (faasla: 0.19)
+```
+
+Retrieval eval mein: English **100%**, Roman Urdu **86%** (Hit@1).
+
+### 11. Embeddings kahan save kin? Production mein kya hota hai?
+
+SQLite mein vectors ka khaas column nahi, is liye **JSON text** bana kar save kiya, aur saath **`embedding_model`** bhi likha. Main abhi **brute-force** search karta hoon, yani har sawal par saare tukron se muqabla. Lakhon tukron par ye slow hoga. Wahan **pgvector** ya vector databases hote hain, jo **ANN** indexes se tez, taqreeban sahi nateeje dete hain.
+
+### 12. Indexing atomic aur idempotent kaise banayi?
+
+```
+1. Pehle saari embeddings banao     ← yahan fail ho to database ko haath bhi nahi laga
+2. Purane tukre mitao + naye daalo
+3. Ek hi commit                     ← ya poori nayi fehrist, ya purani. Aadhi kabhi nahi
+```
+
+10 dafa chalao, phir bhi **17** hi tukre. Aur search se pehle check hota hai ke tukre **isi** model se bane hain. Model alag ho to `RuntimeError`, yani fail-fast.
+
+### 13. Top-k aur threshold kaise chune? ⭐
+
+- **Top-k = 3:** zyada k ka matlab sahi tukra milne ka zyada imkaan, lekin zyada shor bhi.
+- **Threshold:** calibration se:
+
+```
+Sahi tukron ka sab se kam score:       0.382
+Bematlab (pizza) ka sab se zyada:      0.135
+```
+
+0.35 sahi tukron ke **bohat qareeb** thi, is liye **0.25** rakhi, beech mein. Model badle to threshold **dobara** calibrate karna parta hai.
+
+### 14. RAG ko tool kyun banaya? Query English mein kyun? ⭐
+
+Har sawal par search karna waqt barhata hai. **Tool** ka matlab hai ke AI **zaroorat par** search karta hai (agentic RAG). Query **English** mein mangi (query rewriting), kyunke documents English mein hain aur model Roman Urdu mein kamzor hai: **0.382 → 0.589**.
+
+### 15. Grounding aur citation kya hain? Kaunsi ghaltiyan dekhin?
+
+**Grounding:** jawab **sirf** search ke nateejon se. Prompt v4 mein policies prompt se **hata** din (single source of truth) aur source batana lazmi kiya. Phir bhi ghaltiyan aayin:
+
+- **Citation hallucination:** crew ke Checker ne aisa source likha jo us ne **dekha hi nahi** tha.
+- **Faisla qismat se:** `"damaged item report window"` par search ne **ghalat tukra** diya (Non-returnable items, 0.357), lekin faisla code ke `damage_report_window_open` se sahi nikla.
+
+### 16. RAG ko kaise evaluate karte hain? ⭐
+
+**Do hisson mein:** retrieval (sahi tukra mila?) aur generation (jawab sahi aur grounded tha?).
+
+- **Hit@k:** kitni dafa sahi tukra top-k mein aaya
+- **MRR:** sahi tukra average mein kitna upar aaya
+- **Slicing:** zubaan ke hisaab se alag numbers
+
+Naya mushkil case dala, to English **100% → 88%** ho gaya. Pehla 100% asal mein **aasaan sawalon** ki wajah se tha.
+
+### 17. Pehla jawab slow kyun tha?
+
+Embedding model **lazy loading** se pehli request par load hota tha (**cold start**). LLM ki dono calls sirf ~1.3 second leti thin, aur asal deri `Loading weights` thi. Hal: FastAPI ke **`lifespan`** mein server start hote hi model **warm-up**.
+
+## 🚀 Pro Level Extra
+
+1. **Provider abstraction:** poora RAG sirf `embed_texts()` bulata hai. Local MiniLM se OpenAI par jana sirf `.env` ka kaam hai. Groq par embeddings thin hi nahi (404), is liye local model chuna.
+2. **Overfitting se bachna:** chooke hue retrieval case ko pass karwane ke liye document **nahi** badla, kyunke wo imtihaan ke sawal ratne jaisa hota. Sahi hal hybrid search hai.
+3. **Document poisoning:** agar knowledge base mein koi bahar wala document daal sake, to us ki chhupi hidayat AI tak pohanch sakti hai (indirect prompt injection).
+4. **Deployment ki rukawat:** PyTorch wala embedding model Docker image aur memory ko bohat bara karta hai. Plan: model ko **ONNX** par chalana, taa ke free tier mein fit ho.
+5. **Teen jagah ek hi RAG:** chat ka tool, crew ka `PolicySearchTool`, aur eval script, teeno **wahi** `search_knowledge` use karte hain. Ek logic, kai libaas (adapter pattern).
+
+## ⏱️ 60 second ka jawab (bol kar practice karein)
+
+> "Mere project mein RAG ka matlab hai ke bot policies ko yaaddasht se nahi, documents se jawab deta hai. Pehle baseline liya: RAG ke bagair bot 3 mein se 2 policy sawalon par hallucinate karta tha. Phir documents ko headings ke hisaab se 17 tukron mein toda, har tukre par heading ka label lagaya, aur local multilingual MiniLM se 384-dimension embeddings banayin. Threshold ko calibration se 0.25 rakha. RAG ko agent tool banaya, jis mein AI search query English mein likhta hai, kyunke Roman Urdu par mera model kamzor tha: retrieval eval mein English 100% aur Roman Urdu 86% aaya. Nateeja: teeno sawal sahi, source ke saath."
+
+## ✍️ Khud check (jawab dekhe bagair)
+
+1. Indexing aur retrieval mein se kaunsa kaam ek dafa hota hai, aur kaunsa har sawal par?
+2. Threshold 0.35 se 0.25 kyun kiya? Dono numbers (0.382 aur 0.135) ka matlab kya hai?
+3. Overlap aur contextual header, dono kaunse alag alag masle hal karte hain?
+4. Hit@1 100% se 88% ho gaya. Ye buri khabar kyun **nahi** hai?
+5. Har tukre ke saath `embedding_model` kyun save kiya?
+
+## 🔁 Practice ka kaam (bina madad, 20 minute)
+
+Khaali file mein **khud** likhein:
+
+1. `cosine_similarity(a, b)`, jis mein zero vector ka bhi khayal ho
+2. `chunk_markdown(text, source)`, jo `## ` headings par tode aur har tukre par `"Title > Heading"` lagaye
+3. `search_knowledge` ka khaka: sawal ki embedding, har tukre ka score, threshold, sort, aur top-k
+
+Phir apni asli `rag.py` se milayein. Jahan atkein, wahi aap ka **asli** kamzor hissa hai.
+
+---
+
+Ise `notes/journals/02_rag.md` mein save kar lein. 📚

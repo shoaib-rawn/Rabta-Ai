@@ -4,16 +4,22 @@ Is liye har skill ka ek alag **Journal** banate hain, jis mein saare dinon ka ka
 
 ## 📚 8 Journals ki fehrist
 
-| #   | Journal                              | Skill ka haal                   | Kin dinon se   |
-| --- | ------------------------------------ | ------------------------------- | -------------- |
-| 1   | **LLM aur Prompt Engineering**       | ✅ Mukammal                     | Day 1, 3, 4, 5 |
-| 2   | **RAG**                              | ✅ Mukammal                     | Day 4, 5       |
-| 3   | **Agentic AI: Tool Calling**         | ✅ Mukammal                     | Day 3, 4       |
-| 4   | **Agentic AI: Multi-Agent (CrewAI)** | ✅ Mukammal                     | Day 5          |
-| 5   | **AI Security aur Guardrails**       | ✅ Mukammal                     | Day 2–5        |
-| 6   | **Backend, Database aur Testing**    | ✅ Mukammal                     | Day 1–5        |
-| 7   | **LLMOps aur Evaluation**            | 🔄 Day 9–10 ke baad update hoga | Day 3–5        |
-| 8   | **NLP: Urdu aur Roman Urdu**         | 🔄 Day 9–10 ke baad update hoga | Day 3–5        |
+| # | Journal | Skill ka haal | Kin dinon se |
+| # | Journal | Haal | Kin dinon se | Revise kab |
+| -- | ------------------------------------ | ---------------------------------- | --------------------- | ---------------- |
+| 0 | **Bunyaadi sheet** (HTTP, SQL, Git) | 🆕 Banana hai | — | Fri 1 Jan |
+| 1 | **LLM aur Prompt Engineering** | ✅ Mil chuka (v2) | Day 1, 3, 4, 5, 6 | Sat 26 (halka) |
+| 2 | **RAG** | ✅ Mil chuka (v2) | Day 4, 5, 6, 7 | Fri 25 ✅ |
+| 3 | **Agentic AI: Tool Calling** | ⏳ Banana hai | Day 3, 4, 5 | Sat 26 |
+| 4 | **Agentic AI: Multi-Agent (CrewAI)** | ⏳ Banana hai | Day 5 | Sun 27 |
+| 5 | **AI Security aur Guardrails** | ⏳ Banana hai | Day 2–7 | Mon 28 |
+| 6 | **Backend, Database aur Testing** | ⏳ Banana hai | Day 1–8 | Tue 29 |
+| 7 | **LLMOps aur Evaluation** | 🔄 Day 9–10 ke baad | Day 3–10 | Wed 30 |
+| 8 | **NLP: Urdu aur Roman Urdu** | 🔄 Day 9–10 ke baad | Day 3–10 | Thu 31 |
+| 9 | **AI Apps ka Frontend (Next.js)** | 🆕 Day 7–9 ke baad | Day 6, 7, 9, 12 | Fri 1 Jan |
+| 10 | **Docker, CI/CD aur Deployment** | 🆕 Day 11 ke baad | Day 8, 11, 12 | Sat 2 Jan subah |
+| — | **coding_daily.md** (2 sawal rozana) | ✅ Mil chuka | — | Rozana |
+| — | 🎤 **Mock interview** | — | Saare journals | Sat 2 Jan |
 
 ## 🗓️ Rozana ki revision (subah 20 minute, kaam shuru karne se pehle)
 
@@ -178,4 +184,163 @@ Khaali file mein `get_recent_history` aur `generate_response` **khud** likhein: 
 
 ---
 
-Ye journal `notes/journals/01_llm_prompting.md` mein save kar lein.
+➕ Journal ke saath 4 cheezein
+
+1. 💻 Coding sawal (rozana 15 minute, ek sawal)
+
+Is journal se jure 3 sawal. Pehle khud karein, phir hal dekhein.
+
+Sawal 1: Database ki rows se chat ke messages
+
+Rows naye se purane ki tarteeb mein aati hain. Inhein purane se naye, roles ke saath, banao.
+
+python
+rows = [
+{"message": "b?", "response": "B"}, # naya
+{"message": "a?", "response": "A"}, # purana
+]
+history_to_messages(rows)
+
+# → [{"role": "user", "content": "a?"}, {"role": "assistant", "content": "A"},
+
+# {"role": "user", "content": "b?"}, {"role": "assistant", "content": "B"}]
+
+<details>
+<summary>Hal dekhein</summary>
+
+python
+def history_to_messages(rows):
+messages = []
+for row in reversed(rows):
+messages.append({"role": "user", "content": row["message"]})
+messages.append({"role": "assistant", "content": row["response"]})
+return messages
+
+</details>
+
+Sawal 2: Tokens ki had ke andar history
+
+Har message ke tokens ka andaza len(text) // 4 + 1. Sab se naye messages rakho jab tak had poori na ho, aur nateeja purane se naye ki tarteeb mein do.
+
+python
+trim_history_by_tokens(messages, max_tokens=50)
+
+<details>
+<summary>Hal dekhein</summary>
+
+python
+def estimate_tokens(text):
+return len(text) // 4 + 1
+
+def trim_history_by_tokens(messages, max_tokens):
+kept = []
+used = 0
+for message in reversed(messages):
+cost = estimate_tokens(message["content"])
+if used + cost > max_tokens:
+break
+kept.append(message)
+used += cost
+return list(reversed(kept))
+
+Pro sawal: kya user ka sawal kat sakta hai aur sirf assistant ka jawab reh sakta hai? Kaise roko ge?
+
+</details>
+
+Sawal 3: Zubaan pehchano
+
+"urdu_script", "roman_urdu" ya "english" lautao.
+
+python
+detect_language("وارنٹی کتنی ہے؟") # → "urdu_script"
+detect_language("mera order kahan hai") # → "roman_urdu"
+detect_language("Where is my order?") # → "english"
+
+<details>
+<summary>Hal dekhein</summary>
+
+python
+import re
+
+URDU_SCRIPT = re.compile(r"[\u0600-\u06FF]")
+ROMAN_URDU_WORDS = {"hai", "kya", "mera", "kaise", "kitni", "nahi", "aap", "kahan"}
+
+def detect_language(text):
+if URDU_SCRIPT.search(text):
+return "urdu_script"
+words = re.findall(r"[a-zA-Z]+", text.lower())
+if any(word in ROMAN_URDU_WORDS for word in words):
+return "roman_urdu"
+return "english"
+
+</details>
+
+Bonus (aam interview sawal)
+Ek jumle mein har lafz kitni dafa aaya, ek dict mein gino.
+Ek list se duplicates hatao, lekin tarteeb wahi rahe.
+
+<details>
+<summary>Hal dekhein</summary>
+
+python
+def word_counts(sentence):
+counts = {}
+for word in sentence.lower().split():
+counts[word] = counts.get(word, 0) + 1
+return counts
+
+def dedupe_keep_order(items):
+seen = set()
+result = []
+for item in items:
+if item not in seen:
+seen.add(item)
+result.append(item)
+return result
+
+</details>
+
+2. 🧑‍🤝‍🧑 STAR kahaniyan (is journal se jure)
+   Kahani A: "Prompt guarantee nahi deta" (sawal: "Kisi mushkil masle ka hal batao")
+   S (haalat) Customer Roman Urdu mein poochta, aur bot Urdu script mein jawab deta
+   T (kaam) Bot customer ki script mein hi jawab de
+   A (kya kiya) Pehle prompt v3 mein misaal ke saath qanoon likha. Kaam nahi bana: kuch history contamination thi, aur kuch model ne qanoon nazar andaz kiya. Phir code se script pehchani (Unicode range), har request ke saath saaf hukam diya, aur jawab aane ke baad output guardrail (ensure_script) lagaya, jo ghalat script par dobara likhwata hai. Har test naye session se kiya
+   R (nateeja) Masla hal hua, aur sabaq mila ke pakke faisle code kare, zubaan AI. Day 6 par isi ko poori guftagu ki zubaan tak barhaya
+   Kahani B: "Kab koi tareeqa chhora" (sawal: "Kab tum ne apna tareeqa badla?")
+   S Complaint crew ka Writer bina haq ke wade kar raha tha
+   T Bot sirf wahi offer kare jo policy deti hai
+   A Teen dafa prompt badla: Run 1 mein replacement ka wada, Run 2 mein sakhti aur ghara hua source, Run 3 mein ghara hua refund. Har fix ne naya masla paida kiya. Phir prompt patching rok kar dhancha badla: eligibility ka faisla code mein, draft par guardrails, insaan ki approval, aur 5 cases ka eval harness
+   R Analyst aur Checker ke checks 100%, aur jahan Writer chooka, guardrail ne 2 mein se 2 pakre
+
+Har kahani ko 60–90 second mein zor se bolne ki practice karein.
+
+3. ✍️ Bina madad ka feature (45–60 minute, mujh se poochhe bagair)
+   Feature: tokens ke hisaab se history ki window
+
+Masla: HISTORY_LIMIT = 5 baaton ki ginti dekhta hai, tokens nahi. 5 lambi baatein bhi bohat tokens kha sakti hain.
+
+Kya banana hai:
+
+.env mein HISTORY_TOKEN_BUDGET=1500
+get_recent_history ab baaton ki jagah tokens ki had dekhe: sab se nayi baatein rakhe, aur had poori hone par ruk jaye
+Nateeja purane se naye ki tarteeb mein
+User ka sawal aur us ka jawab saath rahein, kabhi aadha joda na kate
+
+Kab kaamyab samjhein:
+
+[ ] Ek test: lambi history kat-ti hai, aur sab se nayi baat mojood hai
+[ ] Ek test: chhoti history waisi hi rehti hai
+[ ] /chat ka jawab aur contract nahi badla
+[ ] Saare purane tests ab bhi pass
+
+Ishara: Sawal 2 ka hal yahan kaam aayega. Pehle khud karein, phir mujhe apna code dikha kar review karwa lein.
+
+4. 🗄️ Bunyaadi sawal (is journal se jure)
+   Sawal Ek line ka jawab
+   HTTP bhi stateless hai. Iska matlab? Server har request ko alag dekhta hai. Isi liye session*id bhejna parta hai, bilkul LLM ki history ki tarah
+   429 status ka matlab? Too many requests. Rate limit lag gayi, kuch der ruk kar dobara koshish karo (backoff). Mujhe Groq ki 8,000 tokens fi minute ki had par mila
+   API key .env mein kyun? Code se alag rahe, GitHub par na jaye, aur har jagah alag key lag sake
+   f"{BUSINESS_NAME}*{PROMPT_VERSION}.txt" kya hai? f-string: text mein variables ki value bharna
+   Path(**file**).resolve().parent kya karta hai? Is file ki apni jagah se raasta banata hai, taa ke command kahin se bhi chale
+
+Poori bunyaadi sheet (HTTP, REST, SQL, decorators, async, Git) Journal 0 mein alag milegi.
