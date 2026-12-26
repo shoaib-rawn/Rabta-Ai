@@ -1,7 +1,16 @@
 import json
 import uuid
 from datetime import datetime, timedelta
+import json
+import re
+import secrets
+import uuid
+from datetime import datetime, timedelta
 
+from sqlalchemy.exc import IntegrityError
+
+from app.models import OrderQuote, Product, StoreOrder, StoreOrderItem
+from app.services.catalog import size_label
 from app.models import OrderQuote, Product
 from app.services.catalog import size_label
 
@@ -19,7 +28,14 @@ MAX_ITEMS = 10
 MAX_QUANTITY = 20
 QUOTE_MINUTES = 15
 DELIVERY_NOTE = "Delivery charges, if any, will be confirmed by the store on WhatsApp."
-
+ORDER_ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+PHONE_PATTERN = re.compile(r"^03\d{9}$")
+CONFIRM_WORDS = {
+    "haan", "han", "haa", "ji", "jee", "yes", "yeah", "confirm", "confirmed",
+    "ok", "okay", "theek", "thik", "done", "bilkul", "kardo",
+    "ہاں", "جی", "ٹھیک", "کنفرم",
+}
+NEGATIVE_WORDS = {"nahi", "nahin", "no", "not", "mat", "cancel", "ruko", "wait", "نہیں", "مت"}
 
 class OrderError(ValueError):
     def __init__(self, problems):
@@ -108,3 +124,132 @@ def create_quote(db, business, session_id, items):
         "expires_in_minutes": QUOTE_MINUTES,
         "delivery_note": DELIVERY_NOTE,
     }
+def is_confirmation(message):
+    text = (message or "").lower()
+    words = set(re.findall(r"[^\W\d_]+", text))
+    if words & NEGATIVE_WORDS:
+        return False
+    return bool(words & CONFIRM_WORDS) or "kar do" in text
+
+
+def normalize_phone(raw):
+    digits = re.sub(r"\D", "", str(raw or ""))
+    if digits.startswith("0092"):
+        digits = "0" + digits[4:]
+    elif digits.startswith("92"):
+        digits = "0" + digits[2:]
+    if not PHONE_PATTERN.match(digits):
+        raise OrderError(["Phone number must be a Pakistani mobile number like 03001234567."])
+    return digits
+
+
+def clean_name(raw):
+    name = " ".join(str(raw or "").split())
+    if not 2 <= len(name) <= 80:
+        raise OrderError(["Please share a name between 2 and 80 characters."])
+    return name
+
+
+def mask_phone(phone):
+    return f"{phone[:4]}•••{phone[-4:]}"
+
+
+def new_order_id(db):
+    for _ in range(5):
+        order_id = "NF-" + "".join(secrets.choice(ORDER_ID_ALPHABET) for _ in range(6))
+        if db.get(StoreOrder, order_id) is None:
+            return order_id
+    raise RuntimeError("Could not create a unique order ID")
+
+
+def order_to_dict(order, already_placed=False):
+    return {
+        "order_id": order.id,
+        "status": order.status,
+        "items": [
+            {
+                "name": item.name,
+                "size": item.size,
+                "unit_price": item.unit_price,
+                "quantity": item.quantity,
+                "line_total": item.line_total,
+            }
+            for item in order.items
+        ],
+        "total": order.total,
+        "customer_name": order.customer_name,
+        "phone": mask_phone(order.phone),
+        "created_at": order.created_at.isoformat() if order.created_at else None,
+        "delivery_note": DELIVERY_NOTE,
+        "already_placed": already_placed,
+    }
+
+
+def place_order(db, business, session_id, quote_id, customer_name, phone, last_user_message):
+    quote = db.get(OrderQuote, str(quote_id))
+    if quote is None or quote.business != business or quote.session_id != session_id:
+        raise OrderError(["This quote was not found. Prepare the order again."])
+
+    if quote.order_id:
+        return order_to_dict(db.get(StoreOrder, quote.order_id), already_placed=True)
+
+    if not is_confirmation(last_user_message):
+        raise OrderError([
+            "The customer has not confirmed yet. Show the total and ask them to confirm."
+        ])
+
+    if quote.expires_at < datetime.utcnow():
+        raise OrderError(["This quote has expired. Prepare the order again to get current prices."])
+
+    name = clean_name(customer_name)
+    phone_number = normalize_phone(phone)
+
+    lines = json.loads(quote.items)
+    product_ids = [line["product_id"] for line in lines]
+    products = {
+        product.id: product
+        for product in db.query(Product)
+        .filter(Product.business == business, Product.id.in_(product_ids))
+        .all()
+    }
+    unavailable = [
+        line["name"] for line in lines
+        if not (products.get(line["product_id"]) and products[line["product_id"]].in_stock)
+    ]
+    if unavailable:
+        raise OrderError([f"{item}: no longer in stock. Prepare the order again." for item in unavailable])
+
+    order = StoreOrder(
+        id=new_order_id(db),
+        business=business,
+        session_id=session_id,
+        quote_id=quote.id,
+        customer_name=name,
+        phone=phone_number,
+        total=quote.total,
+        status="pending",
+    )
+    order.items = [
+        StoreOrderItem(
+            product_id=line["product_id"],
+            name=line["name"],
+            size=line["size"],
+            unit_price=line["unit_price"],
+            quantity=line["quantity"],
+            line_total=line["line_total"],
+        )
+        for line in lines
+    ]
+    quote.order_id = order.id
+    db.add(order)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.query(StoreOrder).filter(StoreOrder.quote_id == quote.id).first()
+        if existing is None:
+            raise
+        return order_to_dict(existing, already_placed=True)
+
+    return order_to_dict(order)

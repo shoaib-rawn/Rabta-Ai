@@ -4,7 +4,11 @@ from pathlib import Path
 import pytest
 from app.services.orders import OrderError, can_transition, create_quote
 from sqlalchemy.exc import IntegrityError
+from datetime import datetime, timedelta
 
+from app.services.orders import (
+    OrderError, can_transition, create_quote, is_confirmation, place_order,
+)
 from app.models import Job, KnowledgeChunk, Order, OrderQuote, Product, StoreOrder, StoreOrderItem
 from app.services.orders import can_transition
 from app.services.product_search import parse_size, search_catalog
@@ -674,3 +678,62 @@ def test_create_quote_rejects_bad_items(db_session):
         create_quote(db_session, "naturesfresh", "s1", [
             {"product_id": "DESI-GHEE-500-G", "quantity": True}
         ])
+def test_is_confirmation_understands_yes_and_no():
+    assert is_confirmation("haan confirm kar do")
+    assert is_confirmation("ji theek hai")
+    assert is_confirmation("ہاں جی")
+    assert not is_confirmation("ji nahi")
+    assert not is_confirmation("ruko pehle total batao")
+    assert not is_confirmation("Bilal, 03001234567")
+
+
+def test_place_order_requires_confirmation(db_session):
+    load_store_catalog(db_session)
+    quote = create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 1}
+    ])
+    with pytest.raises(OrderError):
+        place_order(db_session, "naturesfresh", "s1", quote["quote_id"],
+                    "Bilal", "03001234567", "Bilal, 03001234567")
+    assert db_session.query(StoreOrder).count() == 0
+
+
+def test_place_order_is_idempotent_and_private(db_session):
+    load_store_catalog(db_session)
+    quote = create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 2}
+    ])
+
+    first = place_order(db_session, "naturesfresh", "s1", quote["quote_id"],
+                        "Bilal", "+92 300 1234567", "haan confirm kar do")
+    assert first["order_id"].startswith("NF-") and len(first["order_id"]) == 9
+    assert first["total"] == 800
+    assert first["phone"] == "0300•••4567"
+    assert db_session.get(StoreOrder, first["order_id"]).phone == "03001234567"
+
+    again = place_order(db_session, "naturesfresh", "s1", quote["quote_id"],
+                        "Bilal", "03001234567", "shukriya")
+    assert again["order_id"] == first["order_id"]
+    assert again["already_placed"] is True
+    assert db_session.query(StoreOrder).count() == 1
+
+    with pytest.raises(OrderError):
+        place_order(db_session, "naturesfresh", "s2", quote["quote_id"],
+                    "Ali", "03111234567", "haan")
+
+
+def test_place_order_checks_phone_and_expiry(db_session):
+    load_store_catalog(db_session)
+    quote = create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "DESI-GHEE-500-G", "quantity": 1}
+    ])
+    with pytest.raises(OrderError):
+        place_order(db_session, "naturesfresh", "s1", quote["quote_id"], "Bilal", "12345", "haan")
+
+    saved = db_session.get(OrderQuote, quote["quote_id"])
+    saved.expires_at = datetime.utcnow() - timedelta(minutes=1)
+    db_session.commit()
+    with pytest.raises(OrderError) as error:
+        place_order(db_session, "naturesfresh", "s1", quote["quote_id"],
+                    "Bilal", "03001234567", "haan")
+    assert "expired" in str(error.value)
