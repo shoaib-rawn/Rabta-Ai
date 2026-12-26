@@ -107,3 +107,29 @@ export type BusinessInfo = {
 export function getBusiness() {
   return request<BusinessInfo>("/business");
 }
+export type ReceiptItem = {
+  name: string;
+  size: string | null;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+};
+
+export type Receipt = {
+  order_id: string;
+  status: string;
+  items: ReceiptItem[];
+  total: number;
+  customer_name: string;
+  phone: string;
+  created_at: string | null;
+  delivery_note: string;
+  note: string;
+  store: { name: string; address: string | null; website: string | null };
+};
+
+export function getReceipt(orderId: string, sessionId: string) {
+  return request<Receipt>(
+    `/orders/${encodeURIComponent(orderId)}/receipt?session_id=${encodeURIComponent(sessionId)}`,
+  );
+}

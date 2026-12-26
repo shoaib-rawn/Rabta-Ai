@@ -1,7 +1,7 @@
 import os
 import time
 from contextlib import asynccontextmanager
-
+from app.routers import admin, business, chat, complaints, documents, history, orders, products
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -48,6 +48,7 @@ app.include_router(complaints.router)
 app.include_router(business.router)
 app.include_router(admin.router)
 app.include_router(products.router)
+app.include_router(orders.router)
 @app.get("/")
 def home():
     return {

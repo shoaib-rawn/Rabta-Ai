@@ -273,3 +273,16 @@ def find_store_order(db, business, order_id):
     if order is None or order.business != business:
         return None
     return order
+RECEIPT_NOTE = "This is an order confirmation, not a tax invoice."
+
+
+def receipt_dict(order, business):
+    data = order_to_dict(order)
+    data.pop("already_placed", None)
+    data["store"] = {
+        "name": business["display_name"],
+        "address": business.get("address"),
+        "website": business.get("website"),
+    }
+    data["note"] = RECEIPT_NOTE
+    return data

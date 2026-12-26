@@ -33,6 +33,9 @@ type Props = {
 
 type BackendStatus = "checking" | "online" | "offline";
 
+// Bot ke jawab mein order ID (jaise NF-7K3Q9A) dhoondhne ke liye
+const ORDER_ID_PATTERN = /\bNF-[A-Z0-9]{6}\b/;
+
 const SUGGESTIONS = [
   "taramira oil 250 ml kitne ka hai?",
   "How much is desi ghee 1 kg?",
@@ -237,6 +240,8 @@ export default function ChatWindow({ sessionId, onFirstMessage, onOpenMenu }: Pr
           {messages.map((message) => {
             const isUser = message.role === "user";
             const urdu = isUrduScript(message.content);
+            const orderId = isUser ? undefined : message.content.match(ORDER_ID_PATTERN)?.[0];
+
             return (
               <div
                 key={message.key}
@@ -257,6 +262,22 @@ export default function ChatWindow({ sessionId, onFirstMessage, onOpenMenu }: Pr
                     <MessageContent text={message.content} />
                   )}
                 </div>
+
+                {orderId && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <a
+                      href={`/receipt/${orderId}?session=${encodeURIComponent(sessionId)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg bg-jade-700 px-2.5 py-1 text-xs text-white hover:bg-jade-700/90 sm:text-sm"
+                    >
+                      View receipt
+                    </a>
+                    <WhatsAppButton
+                      message={`Assalam-o-Alaikum, mera order ${orderId} ke baare mein sawal hai.`}
+                    />
+                  </div>
+                )}
 
                 {!isUser && message.conversationId !== undefined && (
                   <RatingButtons

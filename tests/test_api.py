@@ -823,3 +823,27 @@ def test_order_tools_reject_ai_supplied_session(db_session, monkeypatch):
     no_session = run_tool("place_order", attack, db_session, None)
     assert "error" in no_session
     assert db_session.query(StoreOrder).count() == 0
+def test_receipt_only_for_the_ordering_chat(client, monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    db = next(app.dependency_overrides[get_db]())
+    load_store_catalog(db)
+    quote = create_quote(db, "naturesfresh", "chat-1", [
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 2}
+    ])
+    order = place_order(db, "naturesfresh", "chat-1", quote["quote_id"],
+                        "Bilal", "03001234567", "haan")
+    db.close()
+
+    receipt = client.get(
+        f"/orders/{order['order_id']}/receipt", params={"session_id": "chat-1"}
+    ).json()
+    assert receipt["total"] == 800
+    assert receipt["items"][0]["unit_price"] == 400
+    assert receipt["phone"] == "0300•••4567"
+    assert receipt["store"]["name"] == "Nature's Fresh Organic Store"
+    assert "not a tax invoice" in receipt["note"]
+
+    other = client.get(
+        f"/orders/{order['order_id']}/receipt", params={"session_id": "chat-2"}
+    )
+    assert other.status_code == 404
