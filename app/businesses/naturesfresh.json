@@ -9,5 +9,12 @@
   "currency": "PKR",
   "price_note": "Prices are for December 2026 and may change. Please confirm before ordering.",
   "is_demo": false,
-  "tools": ["search_products", "search_policies"]
+  "tools": [
+    "search_products",
+    "browse_catalog",
+    "search_policies",
+    "prepare_order",
+    "place_order",
+    "get_store_order"
+  ]
 }

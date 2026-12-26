@@ -1,7 +1,9 @@
 import csv
 import io
 import re
-from sqlalchemy import or_
+
+from sqlalchemy import func, or_
+
 from app.models import Product
 
 REQUIRED_COLUMNS = (
@@ -16,6 +18,8 @@ MAX_ERRORS_SHOWN = 20
 class CatalogError(ValueError):
     pass
 
+
+# ---------- CSV parsing and import ----------
 
 def _parse_row(raw):
     problems = []
@@ -107,6 +111,38 @@ def import_catalog(db, business, rows):
         db.rollback()
         raise
     return len(rows)
+
+
+def catalog_diff(db, business, rows):
+    current = {p.id: p for p in db.query(Product).filter(Product.business == business).all()}
+    incoming = {row["id"]: row for row in rows}
+
+    added = sorted(set(incoming) - set(current))
+    removed = sorted(set(current) - set(incoming))
+    price_changes, stock_changes = [], []
+
+    for product_id in sorted(set(incoming) & set(current)):
+        old, new = current[product_id], incoming[product_id]
+        if old.price != new["price"]:
+            price_changes.append({"product_id": product_id, "old": old.price, "new": new["price"]})
+        if old.in_stock != new["in_stock"]:
+            stock_changes.append({"product_id": product_id, "old": old.in_stock, "new": new["in_stock"]})
+
+    return {
+        "summary": {
+            "current": len(current), "incoming": len(incoming),
+            "added": len(added), "removed": len(removed),
+            "price_changes": len(price_changes), "stock_changes": len(stock_changes),
+        },
+        "added": added,
+        "removed": removed,
+        "price_changes": price_changes,
+        "stock_changes": stock_changes,
+    }
+
+
+# ---------- Listing and browsing ----------
+
 def escape_like(text):
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -161,29 +197,14 @@ def list_categories(db, business):
         .all()
     )
     return [row[0] for row in rows]
-def catalog_diff(db, business, rows):
-    current = {p.id: p for p in db.query(Product).filter(Product.business == business).all()}
-    incoming = {row["id"]: row for row in rows}
 
-    added = sorted(set(incoming) - set(current))
-    removed = sorted(set(current) - set(incoming))
-    price_changes, stock_changes = [], []
 
-    for product_id in sorted(set(incoming) & set(current)):
-        old, new = current[product_id], incoming[product_id]
-        if old.price != new["price"]:
-            price_changes.append({"product_id": product_id, "old": old.price, "new": new["price"]})
-        if old.in_stock != new["in_stock"]:
-            stock_changes.append({"product_id": product_id, "old": old.in_stock, "new": new["in_stock"]})
-
-    return {
-        "summary": {
-            "current": len(current), "incoming": len(incoming),
-            "added": len(added), "removed": len(removed),
-            "price_changes": len(price_changes), "stock_changes": len(stock_changes),
-        },
-        "added": added,
-        "removed": removed,
-        "price_changes": price_changes,
-        "stock_changes": stock_changes,
-    }
+def category_counts(db, business):
+    rows = (
+        db.query(Product.category, func.count(Product.id))
+        .filter(Product.business == business)
+        .group_by(Product.category)
+        .order_by(Product.category)
+        .all()
+    )
+    return [{"category": category, "products": count} for category, count in rows]

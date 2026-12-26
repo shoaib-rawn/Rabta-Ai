@@ -33,11 +33,17 @@ type Props = {
 
 type BackendStatus = "checking" | "online" | "offline";
 
-const SUGGESTIONS = [
-  "taramira oil 250 ml kitne ka hai?",
-  "How much is desi ghee 1 kg?",
-  "شہد کی قیمت کیا ہے؟",
-  "herbal shampoo hai?",
+// Bot ke jawab mein order ID (jaise NF-7K3Q9A) dhoondhne ke liye
+const ORDER_ID_PATTERN = /\bNF-[A-Z0-9]{6}\b/;
+
+// Sirf wahi kaam jo Rabta WAQAI karta hai
+const CAPABILITIES = [
+  { icon: "💰", label: "Prices and sizes" },
+  { icon: "🛒", label: "Place an order" },
+  { icon: "📦", label: "Track your order" },
+  { icon: "🧾", label: "Get your receipt" },
+  { icon: "✅", label: "Check stock" },
+  { icon: "🗣️", label: "English · اردو · Roman Urdu" },
 ];
 
 const STATUS_LABELS: Record<BackendStatus, string> = {
@@ -207,36 +213,39 @@ export default function ChatWindow({ sessionId, onFirstMessage, onOpenMenu }: Pr
           {isRestoring && <p className="text-sm text-slate-soft">Loading this chat...</p>}
 
           {!isRestoring && messages.length === 0 && (
-            <div className="pt-6 md:pt-12">
+            <div className="pt-6 md:pt-14">
               <h2 className="text-2xl font-semibold text-ink md:text-3xl">
                 What are you looking for today?
               </h2>
-              <p className="mt-2 text-slate-soft">Ask in English, Urdu or Roman Urdu.</p>
-              <div className="mt-6 flex flex-wrap gap-2">
-                {SUGGESTIONS.map((suggestion) => {
-                  const urdu = isUrduScript(suggestion);
-                  return (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      onClick={() => void sendText(suggestion)}
-                      dir="auto"
-                      lang={urdu ? "ur" : undefined}
-                      className={`rounded-full border border-jade-100 px-4 py-2 text-sm text-ink hover:border-jade-700 hover:bg-mint-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-700 ${
-                        urdu ? "urdu-text py-1" : ""
-                      }`}
-                    >
-                      {suggestion}
-                    </button>
-                  );
-                })}
-              </div>
+              <p className="mt-2 text-slate-soft">I can help you with:</p>
+
+              <ul className="mt-5 flex flex-wrap gap-2" aria-label="What Rabta can do">
+                {CAPABILITIES.map((item) => (
+                  <li
+                    key={item.label}
+                    className="inline-flex items-center gap-2 rounded-full border border-jade-100 bg-mint-50 px-4 py-2 text-sm font-medium text-jade-700"
+                  >
+                    <span aria-hidden="true">{item.icon}</span>
+                    {item.label}
+                  </li>
+                ))}
+              </ul>
+
+              <p className="mt-6 text-sm text-slate-soft">
+                Type your question below. For example:{" "}
+                <span className="font-medium text-ink">&ldquo;taramira oil 250 ml do&rdquo;</span>
+              </p>
+              <p className="mt-1 text-sm text-slate-soft">
+                Want to talk to a person? Use the WhatsApp button at the top.
+              </p>
             </div>
           )}
 
           {messages.map((message) => {
             const isUser = message.role === "user";
             const urdu = isUrduScript(message.content);
+            const orderId = isUser ? undefined : message.content.match(ORDER_ID_PATTERN)?.[0];
+
             return (
               <div
                 key={message.key}
@@ -257,6 +266,22 @@ export default function ChatWindow({ sessionId, onFirstMessage, onOpenMenu }: Pr
                     <MessageContent text={message.content} />
                   )}
                 </div>
+
+                {orderId && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <a
+                      href={`/receipt/${orderId}?session=${encodeURIComponent(sessionId)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg bg-jade-700 px-2.5 py-1 text-xs text-white hover:bg-jade-700/90 sm:text-sm"
+                    >
+                      View receipt
+                    </a>
+                    <WhatsAppButton
+                      message={`Assalam-o-Alaikum, mera order ${orderId} ke baare mein sawal hai.`}
+                    />
+                  </div>
+                )}
 
                 {!isUser && message.conversationId !== undefined && (
                   <RatingButtons
@@ -314,6 +339,10 @@ export default function ChatWindow({ sessionId, onFirstMessage, onOpenMenu }: Pr
             <SendIcon />
           </button>
         </div>
+        <p className="mx-auto mt-2 w-full max-w-3xl text-center text-xs text-slate-soft">
+          Rabta is an AI assistant and can make mistakes. Your order is placed only after you
+          confirm the total.
+        </p>
       </form>
     </div>
   );

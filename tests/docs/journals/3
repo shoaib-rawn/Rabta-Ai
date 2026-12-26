@@ -1,0 +1,313 @@
+# 📓 Journal 3: Agentic AI: Tool Calling aur Action Agents
+
+## 📌 Ek line mein
+
+> Tool calling ka matlab hai ke AI **khud kaam nahi karta**, balke batata hai ke **kaunsa tool, kin arguments ke saath** chahiye. Kaam **hamara code** karta hai, aur nateeja AI ko wapis deta hai. Jaise ek manager jo hukam deta hai, lekin tijori ki chaabi sirf cashier ke paas hai.
+
+## 🗂️ Project mein kahan
+
+| Cheez                 | File                                                                             | Din                            |
+| --------------------- | -------------------------------------------------------------------------------- | ------------------------------ |
+| Tool ke schemas       | `tools.py` → `ORDER_STATUS_TOOL`, `SEARCH_POLICIES_TOOL`, `SEARCH_PRODUCTS_TOOL` | Day 3, 4, 7                    |
+| Registry (allowlist)  | `tools.py` → `TOOL_FUNCTIONS`, `run_tool`                                        | Day 3                          |
+| Tool loop             | `chatbot.py` → `generate_response` (rounds, `call_id`)                           | Day 3                          |
+| Agentic RAG           | `tools.py` → `search_policies` (English query)                                   | Day 4                          |
+| Crew ke tools         | `crew_tools.py` → least privilege                                                | Day 5                          |
+| Rounds ka waqt        | `chatbot.py` → `[LLM] round N` logs                                              | Day 6                          |
+| Product tool          | `product_search.py` → `parse_size`, `search_catalog`                             | Day 7                          |
+| Har business ke tools | `tools.py` → `business_tools`, config ki `"tools"`                               | Day 7                          |
+| 🔜 Likhne wale tools  | `prepare_order`, `place_order`                                                   | **Sunday ke baad update hoga** |
+
+## 🎤 Sawal aur jawab
+
+### 1. Tool calling kya hai?
+
+AI ko kuch **tools** ki list di jati hai (naam, kaam, arguments). Sawal par AI faisla karta hai ke tool chahiye ya nahi. Chahiye, to wo **jawab ke bajaye** ek "function call" bhejta hai:
+
+```json
+{
+  "name": "search_products",
+  "arguments": "{\"query\": \"taramira oil 250 ml\"}"
+}
+```
+
+Hamara code tool chalata hai, aur nateeja AI ko deta hai. Phir AI us nateeje se jawab banata hai.
+
+### 2. AI khud function kyun nahi chalata? ⭐
+
+**Control aur hifazat** ke liye. AI sirf **darkhwast** karta hai. Chalana, jaanchna aur rokna **hamare** haath mein hai. Agar AI seedha database chala sakta, to ek prompt injection kuch bhi karwa sakti thi. Yahan AI wahi tool maang sakta hai jo hum ne **diya**, aur wo bhi hamari jaanch ke baad chalta hai.
+
+### 3. Tool ka schema kaise likha?
+
+```python
+"parameters": {
+    "type": "object",
+    "properties": {"query": {"type": "string", "description": "..."}},
+    "required": ["query"],
+    "additionalProperties": False
+},
+"strict": True
+```
+
+- **`strict: True`**: AI ko schema ke **bilkul mutabiq** arguments dene par majboor karta hai
+- **`additionalProperties: False`**: koi faltu argument nahi
+- **Description:** AI ke liye **hidayat**, ke tool kab aur kaise use karna hai
+
+### 4. Tool loop kaise chalta hai?
+
+```
+Round 1:  sawal + tools → AI: "search_products chahiye"   (call_id: abc)
+          code tool chalata hai → nateeja (call_id: abc) wapis
+Round 2:  AI nateeja parhta hai → final jawab
+```
+
+`call_id` jorta hai ke **kaunsa** nateeja **kis** darkhwast ka hai, khaas taur par jab ek round mein kai tools manga jayein. Aur rounds ki **had** hai, taa ke AI tools mein **gol chakkar** na lagata rahe aur kharcha na barhe.
+
+### 5. Registry (allowlist) kyun?
+
+```python
+TOOL_FUNCTIONS = {"get_order_status": ..., "search_policies": ..., "search_products": ...}
+tool_function = TOOL_FUNCTIONS.get(name)
+if tool_function is None:
+    return {"error": f"Unknown tool: {name}"}
+```
+
+AI koi bhi naam bol sakta hai, jaise `"delete_all_orders"`. Registry ka matlab hai: jo **list mein nahi**, wo **chalega hi nahi**. Ye `eval()` ya `getattr` se naam ko function banane se kahin mehfooz hai.
+
+### 6. AI ke arguments par bharosa kyun nahi? ⭐
+
+Kyunke wo **untrusted input** hain, bilkul user ke text ki tarah. AI ghalat, adhoora ya injection se bigra hua argument de sakta hai. Is liye har tool **khud** jaanchta hai:
+
+- `order_id` ka **pattern** (`ORD-1001`)
+- Query ki **lambai** ki had (`MAX_QUERY_LENGTH`)
+- Khaali query par saaf error
+
+### 7. Tool ki ghaltiyan kaise sambhalin?
+
+```python
+except Exception:
+    return {"error": "The tool could not be run. Please try again later."}
+```
+
+Asli error (stack trace) **sirf server** ke logs mein. AI aur user ko sirf **aam** paigham, kyunke stack trace mein file ke raaste, database ki tafseel aur andar ki cheezein ho sakti hain. Aur AI ko ghalti ka pata chalta hai, to wo customer ko saaf bata sakta hai.
+
+### 8. "Tool ka output bhi prompt hai": matlab? ⭐
+
+AI tool ke nateeje ko **parh kar** faisla karta hai, is liye nateeja bhi hidayat ka kaam karta hai:
+
+- **Achha design:** `size_matched: false` aur `price_note` dekh kar bot ko khud pata chal jata hai ke "5 litre nahi hai" kehna hai, aur wazahat deni hai
+- **Khatra:** agar tool ke nateeje mein kisi document ki chhupi hidayat ho, to wo AI tak pohanchti hai (**indirect prompt injection**)
+
+### 9. Tool ke nateeje mein kitna data?
+
+**Utna hi jitna zaroori.** Order ke tool ne sirf status aur tareekhein lautayin, customer ka phone ya pata nahi. Product ke tool ne qeemat aur stock lautaya, andar ke aliases nahi. Jo data AI tak nahi gaya, wo **leak** bhi nahi ho sakta. Isay **data minimization** kehte hain.
+
+### 10. Agentic RAG kya hai?
+
+Har sawal par search karne ke bajaye, search ek **tool** hai, aur AI **zaroorat par** use bulata hai. "Salam" par koi search nahi, aur "refund policy?" par search. Saath **query rewriting**: AI search ki query **English** mein likhta hai, kyunke documents English mein hain. Roman Urdu par score **0.382 → 0.589** hua.
+
+### 11. Har business ke apne tools kyun? ⭐ (Day 7)
+
+Day 3 se **saare** tools har business ko jate the. Nature's Fresh ko PakShop ka order wala tool kyun mile? Ab:
+
+```json
+"tools": ["search_products", "search_policies"]
+```
+
+Do diwaarein (**defense in depth**):
+
+1. `business_tools()`: AI ko sirf **is business** ke tools **dikhte** hain
+2. `run_tool()`: agar AI kisi tarah doosra tool maange, to wo **chalega nahi**
+
+### 12. `search_products` ne "sarson ka tel 1 litre" kaise samjha? ⭐
+
+**Do kaam:**
+
+```
+1. Size:    "1 litre" → 1000 ML   (har size ek bunyaadi unit mein: L→ML, KG→G)
+            "aadha kilo" → 500 G, "pao" → 250 G
+2. Product: alfaaz ["sarson", "tel"] → aliases mein dhoondo
+            Mustard Oil: 2 alfaaz mile ← jeeta
+            Sesame Oil ("til ka tel"): 1 lafz mila
+```
+
+Phir size ka filter: Mustard 1 L, **Rs 800**. Ye **entity resolution** (customer ke alfaaz → catalog ki cheez) aur **unit normalization** hai.
+
+### 13. Qeemat RAG se kyun nahi, tool se kyun? ⭐
+
+RAG **matlab** dhoondta hai, lekin qeemat **pakki** cheez hai. Tukron mein "800" aur "850" paas paas likhe hon, to AI ghalat utha sakta hai, ya 250 ML ki qeemat 1 L ki bata sakta hai. Structured table se qeemat **code** nikalta hai, har dafa sahi. Usool: **facts aur hisaab code kare, zubaan AI.**
+
+### 14. Achhi tool description kaisi hoti hai?
+
+AI ke liye tool **ek UI** hai (agent-computer interface). Achhi description batati hai:
+
+- **Kab** use karna hai: _"Use this for ANY question about a product or its price"_
+- **Kya** bhejna hai: _"Pass the customer's own words, including the size"_, saath misaalein
+- **Kya** wapis aayega: _"product_id, size, price, in_stock, size_matched, price note"_
+
+Multi-turn mein prompt ne kaha: _"'250 wala' jaise sawal mein pichla product bhi jorein"_, kyunke tool **history nahi dekhta**, sirf query dekhta hai.
+
+### 15. Tool loop ko test kaise kiya?
+
+- **Mock:** asli AI ki jagah nakli jawab, jo tez, muft aur har dafa ek jaisa hai
+- **Tools seedha:** `run_tool("get_order_status", '{"order_id": "ORD-1001"}', db)` bina AI ke
+- **"Jahan use ho, wahan patch karo":** Day 3 ke refactor mein mock ghalat jagah laga, aur `AttributeError` aaya
+
+### 16. Tools ka kharcha aur waqt?
+
+Har tool ka matlab hai **ek aur round**: ek aur AI call, aur zyada tokens. Day 6 ke logs:
+
+```
+[LLM] round 1: 0.7s, tokens=938    ← AI ne tool manga
+[LLM] round 2: 0.6s, tokens=1152   ← nateeje se jawab
+```
+
+Is liye tool sirf **zaroorat** par, aur nateeja **chhota**, kyunke tool ka nateeja agle round ke tokens mein judta hai.
+
+### 17. 🔜 Parhne wale vs likhne wale tools (Sunday ke baad mukammal hoga)
+
+|                | Parhne wale                           | Likhne wale                            |
+| -------------- | ------------------------------------- | -------------------------------------- |
+| Misaal         | `search_products`, `get_order_status` | `place_order`                          |
+| Ghalti ka asar | Ghalat jawab                          | **Ghalat order**, asli paisa           |
+| Hifazat        | Jaanch, minimization                  | Jaanch + **tasdeeq** + **idempotency** |
+
+Sunday ko hum `prepare_order` (sirf qeemat batao) → customer ka **"haan"** → `place_order` (ek hi dafa) banayenge.
+
+## 🚀 Pro Level Extra
+
+1. **Tool choice:** API mein `tool_choice` se AI ko majboor kiya ja sakta hai (koi bhi tool, khaas tool, ya koi nahi). Hum ne `auto` rakha, kyunke "salam" par tool ki zaroorat nahi.
+2. **Parallel tool calls:** AI ek round mein **kai** tools maang sakta hai (jaise do products ki qeemat). `call_id` isi liye zaroori hai.
+3. **MCP (Model Context Protocol):** tools ko AI apps se jorne ka ek **standard**. Aaj hamare tools ek file mein hain. MCP par wo ek alag server ban jate hain jise koi bhi AI app use kar sake. Ye v2 ke roadmap mein hai.
+4. **Least privilege (Day 5):** crew mein sirf Checker ke paas read-only tools the. Har agent ko sirf utni taaqat jitni zaroori.
+5. **Observability:** har tool call log hota hai (`[TOOL CALL] search_products(...)`). Day 7 ke multi-turn test mein isi log se pata chala ke "250 wala" ki query **mukammal** thi ya nahi.
+
+## ⏱️ 60 second ka jawab (bol kar practice karein)
+
+> "Mere project mein AI khud kuch nahi chalata. Wo bata deta hai ke kaunsa tool chahiye, aur mera code registry se check kar ke chalata hai. Har tool AI ke arguments ko untrusted maan kar jaanchta hai, aur sirf zaroori data lautata hai. Policies ke liye search ek tool hai, jis ki query AI English mein likhta hai. Nature's Fresh ke liye maine `search_products` banaya, jo 'sarson ka tel 1 litre' ko Mustard Oil 1000 ML samajhta hai: aliases se product, aur har size ko ek bunyaadi unit mein badal kar. Qeemat hamesha database se aati hai, AI kabhi khud nahi banata. Aur har business ko sirf apne tools milte hain, do diwaaron ke saath."
+
+## ✍️ Khud check (jawab dekhe bagair)
+
+1. Tool loop mein `call_id` kya kaam karta hai?
+2. Registry ke bagair kya khatra hota?
+3. AI ke arguments ko untrusted kyun maana? Do misaalein do.
+4. "Tool ka output bhi prompt hai": ek achha aur ek bura asar batao.
+5. "aadha kilo desi ghee" se `search_products` kya nikaalta hai, aur kaise?
+6. Har business ke tools ki do diwaarein kaunsi hain?
+7. Qeemat ke liye RAG ke bajaye structured tool kyun?
+
+## 🔁 Practice ka kaam (bina madad, 20 minute)
+
+Khaali file mein **khud** likhein:
+
+1. Ek chhoti `TOOL_FUNCTIONS` registry aur `run_tool(name, raw_arguments)`, jo unknown tool, ghalat JSON aur tool ke error, teeno ko sambhale
+2. `parse_size(text)`, jo `"250 ml"`, `"1 litre"` aur `"aadha kilo"` ko `(value, unit)` mein badle
+
+Phir asli `tools.py` aur `product_search.py` se milayein.
+
+---
+
+# ➕ Journal ke saath 4 cheezein
+
+## 1. 💻 Project ke coding sawal (optional: interview se pehle ek dafa)
+
+Rozana ke **seedhe** sawal `coding_daily.md` mein hain. Ye project wale hain.
+
+**Sawal 1: Units ko ek bunyaad par lao**
+
+```python
+to_base(1, "L")      # → (1000, "ML")
+to_base(500, "G")    # → (500, "G")
+to_base(2, "KG")     # → (2000, "G")
+```
+
+<details><summary>Hal</summary>
+
+```python
+TO_BASE = {"ML": ("ML", 1), "L": ("ML", 1000), "G": ("G", 1), "KG": ("G", 1000)}
+
+
+def to_base(value, unit):
+    base_unit, factor = TO_BASE[unit]
+    return value * factor, base_unit
+```
+
+</details>
+
+**Sawal 2: Sab se zyada alfaaz wala product**
+
+```python
+products = {"Mustard Oil": "sarson ka tel", "Sesame Oil": "til ka tel"}
+best_match(["sarson", "tel"], products)   # → ["Mustard Oil"]
+```
+
+<details><summary>Hal</summary>
+
+```python
+def best_match(words, products):
+    scores = {}
+    for name, aliases in products.items():
+        haystack = f"{name} {aliases}".lower()
+        score = sum(1 for word in words if word in haystack)
+        if score:
+            scores[name] = score
+    if not scores:
+        return []
+    top = max(scores.values())
+    return [name for name, score in scores.items() if score == top]
+```
+
+</details>
+
+## 2. 🧑‍🤝‍🧑 STAR kahaniyan
+
+### Kahani A: "Koi purani kamzori jo tum ne theek ki?"
+
+|       |                                                                                                                                                                              |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **S** | Day 3 se har business ko **saare** tools milte the, yahan tak ke organic store ko demo store ka order wala tool bhi                                                          |
+| **T** | Har business ko sirf **apne** tools dene the, bina kisi naye framework ke                                                                                                    |
+| **A** | Business ki config mein tools ki **allowlist** rakhi. AI ko sirf wahi tools dikhaye, aur `run_tool` mein dobara check lagaya, taa ke chhupa tool maanga bhi jaye to na chale |
+| **R** | Do diwaarein (defense in depth), aur ek test jo saabit karta hai ke store doosre business ka tool nahi chala sakta                                                           |
+
+### Kahani B: "AI ko asli customers ki zubaan kaise sikhai?"
+
+|       |                                                                                                                                                                                                             |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **S** | Customers "sarson ka tel 1 litre" aur "aadha kilo desi ghee" likhte the, jabke catalog mein "Mustard Oil" aur "500 G" tha                                                                                   |
+| **T** | Bot ko customer ke apne alfaaz se **sahi product aur size** dhoondna tha, aur qeemat kabhi khud nahi banani thi                                                                                             |
+| **A** | Har product ke saath customer ke alfaaz (aliases), aur har size ko ek bunyaadi unit mein badla (L→ML, KG→G, "aadha kilo"→500 G). Tool ne `size_matched` lautaya, taa ke bot saaf bata sake ke size nahi hai |
+| **R** | User testing mein **saari qeematein sahi**. Jo ghaltiyan mili (zubaan, lehja), wo prompt v2 aur 14 eval cases mein badal gayin                                                                              |
+
+## 3. ✍️ Bina madad ka feature (60 minute, mujh se poochhe bagair)
+
+### Feature: spelling ki ghalti maaf karne wali search
+
+**Masla:** customer "jira" ya "shahad" likhe, to `search_products` kuch nahi dhoondta.
+
+**Kya banana hai:** jab koi product na mile, to Python ki apni library `difflib.get_close_matches` se aliases mein **milte julte** alfaaz dhoondo, aur un se dobara search karo.
+
+**Kab kaamyab samjhein:**
+
+- [ ] `"jira"` se Zeera, aur `"shahad"` se Honey mil jaye
+- [ ] `"pizza"` ab bhi **kuch nahi** dhoonde (ghalat match nahi!)
+- [ ] Nateeje mein ek field `"corrected_from": "jira"`, taa ke bot bata sake: _"Kya aap ka matlab Zeera hai?"_
+- [ ] Do naye tests, aur saare purane tests pass
+
+**Ishara:** `cutoff` ki value se khelein. Bohat kam ho, to "pizza" bhi kuch na kuch ban jayega.
+
+## 4. 🗄️ Bunyaadi sawal
+
+| Sawal                                        | Ek line ka jawab                                                                  |
+| -------------------------------------------- | --------------------------------------------------------------------------------- |
+| JSON Schema kya hai?                         | Data ki **shakal** batane ka standard: kaunse fields, kis qism ke, kaunse zaroori |
+| `**arguments` kya karta hai?                 | Dict ko function ke **naam wale arguments** bana deta hai                         |
+| `dict.get(name)` aur `dict[name]` mein farq? | `get` na mile to `None` deta hai, `[]` **KeyError** deta hai                      |
+| Regex `\d+` aur `\b` ka matlab?              | `\d+`: ek ya zyada digits. `\b`: lafz ki **sarhad**                               |
+| Idempotent ka matlab?                        | Ek dafa karo ya das dafa, nateeja **wahi** (Sunday ke `place_order` ki jaan)      |
+
+---
+
+Ise `notes/journals/03_tool_calling.md` mein save kar lein. 📚
+
+Journals ki table mein **Journal 3: "✅ Mil chuka (Sunday ke baad update)"** kar dein. Ab **Sunday start**: order ka din! 🧾🚀

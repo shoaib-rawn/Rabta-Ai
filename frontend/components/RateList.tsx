@@ -70,7 +70,7 @@ export default function RateList() {
   }, [query, category]);
 
   return (
-    <details className="mx-3 mb-3 rounded-lg border border-jade-100 bg-white" open>
+    <details className="mx-3 mb-3 rounded-lg border border-jade-100 bg-white" >
       <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-ink">
         Browse the rate list
       </summary>
