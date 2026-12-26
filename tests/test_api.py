@@ -2,6 +2,11 @@ import json
 from datetime import date
 from pathlib import Path
 import pytest
+from app.services.orders import OrderError, can_transition, create_quote
+from sqlalchemy.exc import IntegrityError
+
+from app.models import Job, KnowledgeChunk, Order, OrderQuote, Product, StoreOrder, StoreOrderItem
+from app.services.orders import can_transition
 from app.services.product_search import parse_size, search_catalog
 from app.services.tools import business_tools
 from app.models import Job, KnowledgeChunk, Order, Product
@@ -594,3 +599,78 @@ def test_store_words_detect_roman_urdu():
     assert crew_service.detect_reply_language("desi ghee aadha kilo?").startswith("Roman Urdu")
     assert crew_service.detect_reply_language("shehad chhoti makhi wala").startswith("Roman Urdu")
     assert crew_service.detect_reply_language("How much is desi ghee 1 kg?").startswith("English")
+def test_store_order_saves_items_and_quote_is_unique(db_session):
+    order = StoreOrder(
+        id="NF-TEST01", business="naturesfresh", session_id="s1", quote_id="q1",
+        customer_name="Bilal", phone="03001234567", total=400,
+    )
+    order.items = [StoreOrderItem(
+        product_id="TARAMIRA-OIL-250-ML", name="Taramira Oil", size="250 ML",
+        unit_price=400, quantity=1, line_total=400,
+    )]
+    db_session.add(order)
+    db_session.commit()
+
+    saved = db_session.get(StoreOrder, "NF-TEST01")
+    assert saved.status == "pending"
+    assert saved.items[0].line_total == 400
+
+    db_session.add(StoreOrder(
+        id="NF-TEST02", business="naturesfresh", session_id="s2", quote_id="q1",
+        customer_name="Ali", phone="03111234567", total=400,
+    ))
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()
+
+
+def test_order_status_transitions():
+    assert can_transition("pending", "confirmed")
+    assert can_transition("shipped", "delivered")
+    assert not can_transition("shipped", "pending")
+    assert not can_transition("delivered", "cancelled")
+def load_store_catalog(db_session):
+    rows = parse_catalog_csv(CSV_HEADER + (
+        "TARAMIRA-OIL-250-ML,Taramira Oil,Cold Pressed Oils,250,ML,400,yes,taramira\n"
+        "DESI-GHEE-500-G,Desi Ghee,Kitchen Essentials,500,G,1700,yes,desi ghee\n"
+        "HERBAL-SHAMPOO,Herbal Shampoo,Herbal Blends,,,,no,shampoo\n"
+    ))
+    import_catalog(db_session, "naturesfresh", rows)
+
+
+def test_create_quote_calculates_totals_in_code(db_session):
+    load_store_catalog(db_session)
+    quote = create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "taramira-oil-250-ml", "quantity": 2},
+        {"product_id": "DESI-GHEE-500-G", "quantity": 1},
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 1},
+    ])
+
+    assert quote["total"] == 400 * 3 + 1700
+    quantities = {line["product_id"]: line["quantity"] for line in quote["items"]}
+    assert quantities == {"TARAMIRA-OIL-250-ML": 3, "DESI-GHEE-500-G": 1}
+
+    saved = db_session.get(OrderQuote, quote["quote_id"])
+    assert saved.session_id == "s1"
+    assert saved.order_id is None
+
+
+def test_create_quote_rejects_bad_items(db_session):
+    load_store_catalog(db_session)
+    with pytest.raises(OrderError) as error:
+        create_quote(db_session, "naturesfresh", "s1", [
+            {"product_id": "HERBAL-SHAMPOO", "quantity": 1},
+            {"product_id": "PIZZA-1-KG", "quantity": 1},
+            {"product_id": "DESI-GHEE-500-G", "quantity": 0},
+        ])
+
+    problems = " ".join(error.value.problems)
+    assert "out of stock" in problems
+    assert "not in the current rate list" in problems
+    assert "between 1 and 20" in problems
+    assert db_session.query(OrderQuote).count() == 0
+
+    with pytest.raises(OrderError):
+        create_quote(db_session, "naturesfresh", "s1", [
+            {"product_id": "DESI-GHEE-500-G", "quantity": True}
+        ])
