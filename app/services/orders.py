@@ -253,3 +253,23 @@ def place_order(db, business, session_id, quote_id, customer_name, phone, last_u
         return order_to_dict(existing, already_placed=True)
 
     return order_to_dict(order)
+def order_status_dict(order):
+    return {
+        "found": True,
+        "order_id": order.id,
+        "status": order.status,
+        "items": [
+            {"name": item.name, "size": item.size, "quantity": item.quantity}
+            for item in order.items
+        ],
+        "total": order.total,
+        "created_at": order.created_at.isoformat() if order.created_at else None,
+        "updated_at": order.updated_at.isoformat() if order.updated_at else None,
+    }
+
+
+def find_store_order(db, business, order_id):
+    order = db.get(StoreOrder, order_id)
+    if order is None or order.business != business:
+        return None
+    return order

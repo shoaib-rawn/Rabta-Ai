@@ -5,7 +5,12 @@ from datetime import date, timedelta
 from app.services.business import current_business
 from app.services.product_search import search_catalog
 from sqlalchemy.orm import Session
+import re
 
+from app.services.orders import (
+    OrderError, create_quote, find_store_order, order_status_dict,
+    place_order as place_store_order,
+)
 from app.models import Order
 from app.services.rag import search_knowledge
 
@@ -106,6 +111,37 @@ def search_products(db: Session, query: str) -> dict:
     if result.get("found"):
         result["price_note"] = business.get("price_note")
     return result
+STORE_ORDER_ID_PATTERN = re.compile(r"^NF-[A-Z0-9]{6}$")
+
+
+def prepare_order(db: Session, context: dict, items: list) -> dict:
+    business = current_business()["id"]
+    try:
+        return create_quote(db, business, context["session_id"], items)
+    except OrderError as error:
+        return {"error": "The order could not be prepared.", "problems": error.problems}
+
+
+def place_order(db: Session, context: dict, quote_id: str, customer_name: str, phone: str) -> dict:
+    business = current_business()["id"]
+    try:
+        return place_store_order(
+            db, business, context["session_id"], quote_id,
+            customer_name, phone, context.get("last_user_message", ""),
+        )
+    except OrderError as error:
+        return {"error": "The order was not placed.", "problems": error.problems}
+
+
+def get_store_order(db: Session, order_id: str) -> dict:
+    order_id = str(order_id).strip().upper()
+    if not STORE_ORDER_ID_PATTERN.match(order_id):
+        return {"found": False, "error": "Order IDs look like NF-7K3Q9A."}
+
+    order = find_store_order(db, current_business()["id"], order_id)
+    if order is None:
+        return {"found": False, "error": "No order was found with this ID."}
+    return order_status_dict(order)
 
 ORDER_STATUS_TOOL = {
     "type": "function",
@@ -179,13 +215,90 @@ SEARCH_PRODUCTS_TOOL = {
     },
     "strict": True
 }
-TOOLS = [ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL, SEARCH_PRODUCTS_TOOL]
+PREPARE_ORDER_TOOL = {
+    "type": "function",
+    "name": "prepare_order",
+    "description": (
+        "Prepare an order quote. Use ONLY after search_products gave the exact product_id for "
+        "each item and the customer told you the quantity. The store calculates the prices and "
+        "the total. Nothing is saved as an order yet. Show the returned items and total to the "
+        "customer, then ask for their name, Pakistani mobile number and confirmation."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "items": {
+                "type": "array",
+                "description": "Products and quantities, for example [{\"product_id\": \"TARAMIRA-OIL-250-ML\", \"quantity\": 2}].",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "product_id": {"type": "string"},
+                        "quantity": {"type": "integer"}
+                    },
+                    "required": ["product_id", "quantity"],
+                    "additionalProperties": False
+                }
+            }
+        },
+        "required": ["items"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+
+PLACE_ORDER_TOOL = {
+    "type": "function",
+    "name": "place_order",
+    "description": (
+        "Place the order for a quote from prepare_order. Call ONLY after the customer has seen the "
+        "total and clearly confirmed (for example 'haan', 'ji', 'confirm'), and has given their "
+        "name and Pakistani mobile number. If the result has already_placed true, do not place it "
+        "again; just share the order ID. If the result has problems, explain them to the customer."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "quote_id": {"type": "string"},
+            "customer_name": {"type": "string"},
+            "phone": {"type": "string", "description": "Pakistani mobile number, like 03001234567."}
+        },
+        "required": ["quote_id", "customer_name", "phone"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+
+GET_STORE_ORDER_TOOL = {
+    "type": "function",
+    "name": "get_store_order",
+    "description": (
+        "Look up a Nature's Fresh order by its order ID (like NF-7K3Q9A) to tell the customer "
+        "its status. Returns the status, items and total."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {"order_id": {"type": "string"}},
+        "required": ["order_id"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+TOOLS = [
+    ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL, SEARCH_PRODUCTS_TOOL,
+    PREPARE_ORDER_TOOL, PLACE_ORDER_TOOL, GET_STORE_ORDER_TOOL,
+]
 
 TOOL_FUNCTIONS = {
     "get_order_status": get_order_status,
     "search_policies": search_policies,
     "search_products": search_products,
+    "prepare_order": prepare_order,
+    "place_order": place_order,
+    "get_store_order": get_store_order,
 }
+
+CONTEXT_TOOLS = {"prepare_order", "place_order"}
 
 
 def business_tools():
@@ -193,7 +306,7 @@ def business_tools():
     return [tool for tool in TOOLS if tool["name"] in allowed]
 
 
-def run_tool(name: str, raw_arguments: str, db: Session) -> dict:
+def run_tool(name: str, raw_arguments: str, db: Session, context: dict | None = None) -> dict:
     allowed = {tool["name"] for tool in business_tools()}
     tool_function = TOOL_FUNCTIONS.get(name)
 
@@ -202,6 +315,10 @@ def run_tool(name: str, raw_arguments: str, db: Session) -> dict:
 
     try:
         arguments = json.loads(raw_arguments)
+        if name in CONTEXT_TOOLS:
+            if not context or not context.get("session_id"):
+                return {"error": "This tool needs a chat session."}
+            return tool_function(db, context, **arguments)
         return tool_function(db, **arguments)
     except Exception:
         return {"error": "The tool could not be run. Please try again later."}

@@ -3,7 +3,6 @@ import os
 import re
 import time
 from pathlib import Path
-from app.services.tools import TOOLS, business_tools, run_tool
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -40,9 +39,10 @@ ROMAN_URDU_WORDS = {
     "hai", "hain", "kya", "kyun", "kaise", "kab", "kahan", "kitna", "kitni", "kitne",
     "mera", "meri", "mere", "mujhe", "aap", "hum", "nahi", "nai", "karna", "karun",
     "karen", "raha", "rahi", "gaya", "gayi", "nikla", "chahiye", "wala", "wali",
-    "liye", "bhi", "aur", "ayega", "milega", "sakta", "sakti","aadha", "adha", "pao", "paao", "wala", "wali", "wale",
+    "liye", "bhi", "aur", "ayega", "milega", "sakta", "sakti",
+    # Dukaan ke alfaaz (Nature's Fresh)
+    "aadha", "adha", "pao", "paao", "wale", "milta", "milti",
     "shehad", "sarson", "tel", "chawal", "makhi", "chhoti", "choti",
-    "milta", "milti", "milega", "chahiye", "kitne", "kitna", "kitni",
 }
 
 
@@ -124,7 +124,7 @@ def ensure_script(client, message, answer):
     return response.output_text
 
 
-def generate_response(message, history=None, db=None):
+def generate_response(message, history=None, db=None, context=None):
     input_items = list(history or [])
     input_items.append({"role": "user", "content": message})
     instructions = f"{SYSTEM_PROMPT}\n\n{script_instruction(message, history)}"
@@ -134,7 +134,7 @@ def generate_response(message, history=None, db=None):
             **model_options(),
             instructions=instructions,
             input=input_items,
-             tools=business_tools(),
+            tools=TOOLS,
         )
         usage = response.usage
         print(
@@ -151,7 +151,7 @@ def generate_response(message, history=None, db=None):
 
         for call in function_calls:
             print(f"[TOOL CALL] {call.name}({call.arguments})")
-            result = run_tool(call.name, call.arguments, db)
+            result = run_tool(call.name, call.arguments, db, context)
             print(f"[TOOL RESULT] {result}")
             input_items.append({
                 "type": "function_call_output",
