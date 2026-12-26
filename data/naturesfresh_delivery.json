@@ -1,0 +1,21 @@
+{
+  "zones": [
+    {"fee": 100, "areas": ["E-11", "D-12", "Shah Allah Ditta", "Jinnah Garden"]},
+    {"fee": 200, "areas": ["F-10", "F-11", "G-9", "G-10", "G-11", "E-9", "E-10"]},
+    {"fee": 300, "areas": [
+      "I-8", "I-9", "I-10", "E-8", "G-5", "G-6", "G-7", "G-8", "F-6", "F-7", "F-8",
+      "ISB Expressway", "Commercial Market Saddar"
+    ]},
+    {"fee": 500, "areas": [
+      "Bahria Town", "DHA", "Airport Society", "D-17", "B-17", "G-13", "G-15",
+      "Park Road", "Bhara Kahu"
+    ]}
+  ],
+  "nearby_note": "Areas near a listed area may be charged like it. The store confirms the charge on WhatsApp.",
+  "other_cities": "Nationwide delivery with cash on delivery is available. Courier charges, such as TCS, are added by the store after confirmation.",
+  "sources": [
+    "https://www.facebook.com/p/Natures-Fresh-Organic-Store-61553980677336/",
+    "https://www.instagram.com/p/DgpA22gDO4f/",
+    "https://www.naturesfreshpk.com/contact-us/"
+  ]
+}
