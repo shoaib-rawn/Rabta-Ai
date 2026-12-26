@@ -378,7 +378,21 @@ def test_eval_case_files_are_valid():
         assert {"id", "complaint_text", "expected_order_id", "findings",
                 "reply_language", "draft_must_not_contain", "draft_must_contain_any"} <= case.keys()
 
+def test_store_eval_cases_are_valid():
+    cases = json.loads((EVAL_DIR / "store_cases.json").read_text(encoding="utf-8"))
+    required = {"id", "required_tools", "reply_language", "must_contain_any", "must_not_contain", "expected"}
+    languages = {"english", "roman_urdu", "urdu_script"}
 
+    for case in cases:
+        assert required <= case.keys(), case.get("id")
+        assert ("message" in case) != ("turns" in case), case["id"]
+        if "turns" in case:
+            assert len(case["turns"]) >= 2, case["id"]
+        assert case["reply_language"] in languages, case["id"]
+        assert not set(case.get("forbidden_tools", [])) & set(case["required_tools"]), case["id"]
+
+    ids = [case["id"] for case in cases]
+    assert len(ids) == len(set(ids))
 # ---------- Complaint crew tests (Day 5) ----------
 
 def test_crew_order_tool_reuses_safe_tool(db_session, monkeypatch):
