@@ -2,11 +2,13 @@ import json
 import os
 import re
 import time
+import traceback
 from pathlib import Path
+
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from app.services.tools import TOOLS, run_tool
+from app.services.tools import business_tools, run_tool
 
 load_dotenv()
 
@@ -27,10 +29,11 @@ if not prompt_file.exists():
     raise FileNotFoundError(f"Prompt file not found: {prompt_file}")
 SYSTEM_PROMPT = prompt_file.read_text(encoding="utf-8")
 
-MAX_TOOL_ROUNDS = 3
+# Do cheezon ka order: search, search, quote, jawab = 4 rounds. Thori gunjaish ke saath 5.
+MAX_TOOL_ROUNDS = 5
 FALLBACK_MESSAGE = (
     "Maazrat, abhi aap ke sawal ka jawab nahi ban saka. "
-    "Thori der baad dobara koshish karein."
+    "Thori der baad dobara koshish karein, ya dukaan se WhatsApp par baat kar lein."
 )
 
 URDU_SCRIPT_PATTERN = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
@@ -42,7 +45,11 @@ ROMAN_URDU_WORDS = {
     "liye", "bhi", "aur", "ayega", "milega", "sakta", "sakti",
     # Dukaan ke alfaaz (Nature's Fresh)
     "aadha", "adha", "pao", "paao", "wale", "milta", "milti",
-    "shehad", "sarson", "tel", "chawal", "makhi", "chhoti", "choti",  "chiye", "chaiye", "chahye", "chahie", "haan", "jee",
+    "shehad", "sarson", "tel", "chawal", "makhi", "chhoti", "choti",
+    # Spelling ki shaklein, aur tasdeeq
+    "chiye", "chaiye", "chahye", "chahie", "haan", "jee",
+    # Order ka haal
+    "raste", "rastay", "pohncha", "poncha", "pahuncha", "pohnchi", "mein",
 }
 
 
@@ -60,7 +67,12 @@ LANGUAGE_INSTRUCTIONS = {
         "Reply in Roman Urdu using English letters. "
         "Do not reply in English and do not use Urdu script."
     ),
-    "english": "The customer wrote in English. Reply in English using English letters only.",
+    # Shak ki haalat: narm hidayat, taa ke AI ghalat andaze par majboor na ho
+    "english": (
+        "The customer seems to write in English. Reply in English using English letters only, "
+        "unless the message is clearly Roman Urdu (Urdu written in English letters, often with "
+        "spellings like 'he', 'main', 'chiye'); then reply in Roman Urdu."
+    ),
 }
 
 
@@ -93,6 +105,7 @@ def conversation_language(message, history=None):
 
 def script_instruction(message, history=None):
     return LANGUAGE_INSTRUCTIONS[conversation_language(message, history)]
+
 
 def model_options():
     """Settings shared by every LLM call. Reasoning effort can be turned off from .env."""
@@ -128,35 +141,45 @@ def generate_response(message, history=None, db=None, context=None):
     input_items = list(history or [])
     input_items.append({"role": "user", "content": message})
     instructions = f"{SYSTEM_PROMPT}\n\n{script_instruction(message, history)}"
-    for round_number in range(MAX_TOOL_ROUNDS):
-        started = time.perf_counter()
-        response = client.responses.create(
-            **model_options(),
-            instructions=instructions,
-            input=input_items,
-            tools=TOOLS,
-        )
-        usage = response.usage
-        print(
-            f"[LLM] round {round_number + 1}: {time.perf_counter() - started:.1f}s, "
-            f"tokens={usage.total_tokens if usage else 'n/a'}"
-        )
+    tools = business_tools()
 
-        function_calls = [item for item in response.output if item.type == "function_call"]
+    try:
+        for round_number in range(MAX_TOOL_ROUNDS):
+            started = time.perf_counter()
+            response = client.responses.create(
+                **model_options(),
+                instructions=instructions,
+                input=input_items,
+                tools=tools,
+            )
+            usage = response.usage
+            print(
+                f"[LLM] round {round_number + 1}: {time.perf_counter() - started:.1f}s, "
+                f"tokens={usage.total_tokens if usage else 'n/a'}"
+            )
 
-        if not function_calls:
-            return ensure_script(client, message, response.output_text)
+            function_calls = [item for item in response.output if item.type == "function_call"]
 
-        input_items += response.output
+            if not function_calls:
+                return ensure_script(client, message, response.output_text)
 
-        for call in function_calls:
-            print(f"[TOOL CALL] {call.name}({call.arguments})")
-            result = run_tool(call.name, call.arguments, db, context)
-            print(f"[TOOL RESULT] {result}")
-            input_items.append({
-                "type": "function_call_output",
-                "call_id": call.call_id,
-                "output": json.dumps(result),
-            })
+            input_items += response.output
 
-    return FALLBACK_MESSAGE
+            for call in function_calls:
+                print(f"[TOOL CALL] {call.name}({call.arguments})")
+                result = run_tool(call.name, call.arguments, db, context)
+                print(f"[TOOL RESULT] {result}")
+                input_items.append({
+                    "type": "function_call_output",
+                    "call_id": call.call_id,
+                    "output": json.dumps(result),
+                })
+
+        print(f"[LLM] stopped after {MAX_TOOL_ROUNDS} tool rounds")
+        return FALLBACK_MESSAGE
+
+    except Exception:
+        # AI ki service fail (tool ki ghalti, 429, net): customer ko shaistagi se jawab, tafseel log mein
+        print("[LLM ERROR] The model call failed:")
+        traceback.print_exc()
+        return FALLBACK_MESSAGE

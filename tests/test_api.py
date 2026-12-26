@@ -258,7 +258,7 @@ def test_count_working_days():
     assert count_working_days(date(2026, 12, 4), date(2026, 12, 7)) == 1
 
 
-# ---------- Language tests (Day 3, 6, 7) ----------
+# ---------- Language tests (Day 3, 6, 7, 8) ----------
 
 def test_script_detection():
     assert "Urdu script" in script_instruction("میرا آرڈر کہاں ہے؟")
@@ -277,6 +277,8 @@ def test_short_message_inherits_conversation_language():
 def test_store_words_detect_roman_urdu():
     assert "Roman Urdu" in script_instruction("desi ghee aadha kilo?")
     assert "Roman Urdu" in script_instruction("shehad chhoti makhi wala")
+    assert "Roman Urdu" in script_instruction("coconut oil chiye")
+    assert "Roman Urdu" in script_instruction("NF-KLU88R raste main he?")
     assert "Reply in English" in script_instruction("How much is desi ghee 1 kg?")
 
 
@@ -361,6 +363,8 @@ def test_search_policies_rejects_empty_query(db_session):
     assert "error" in result
 
 
+# ---------- Eval file tests ----------
+
 def test_eval_case_files_are_valid():
     chat_cases = json.loads((EVAL_DIR / "chat_cases.json").read_text(encoding="utf-8"))
     for case in chat_cases:
@@ -378,6 +382,7 @@ def test_eval_case_files_are_valid():
         assert {"id", "complaint_text", "expected_order_id", "findings",
                 "reply_language", "draft_must_not_contain", "draft_must_contain_any"} <= case.keys()
 
+
 def test_store_eval_cases_are_valid():
     cases = json.loads((EVAL_DIR / "store_cases.json").read_text(encoding="utf-8"))
     required = {"id", "required_tools", "reply_language", "must_contain_any", "must_not_contain", "expected"}
@@ -393,6 +398,8 @@ def test_store_eval_cases_are_valid():
 
     ids = [case["id"] for case in cases]
     assert len(ids) == len(set(ids))
+
+
 # ---------- Complaint crew tests (Day 5) ----------
 
 def test_crew_order_tool_reuses_safe_tool(db_session, monkeypatch):
@@ -647,12 +654,27 @@ def test_tools_are_scoped_per_business(db_session, monkeypatch):
     monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
     names = {tool["name"] for tool in business_tools()}
     assert names == {
-        "search_products", "search_policies",
+        "search_products", "browse_catalog", "search_policies",
         "prepare_order", "place_order", "get_store_order",
     }
 
     result = run_tool("get_order_status", '{"order_id": "ORD-1001"}', db_session)
     assert "Unknown tool" in result["error"]
+
+
+def test_browse_catalog_lists_categories_and_products(db_session, monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    load_store_catalog(db_session)
+
+    all_categories = run_tool("browse_catalog", json.dumps({"category": ""}), db_session)
+    assert {"category": "Cold Pressed Oils", "products": 1} in all_categories["categories"]
+
+    herbal = run_tool("browse_catalog", json.dumps({"category": "herbal"}), db_session)
+    assert herbal["category"] == "Herbal Blends"
+    assert herbal["products"][0]["in_stock"] is False
+
+    unknown = run_tool("browse_catalog", json.dumps({"category": "pizza"}), db_session)
+    assert unknown["found"] is False
 
 
 # ---------- Store order tests (Day 8) ----------
@@ -788,6 +810,54 @@ def test_place_order_checks_phone_and_expiry(db_session):
     assert "expired" in str(error.value)
 
 
+def test_place_order_uses_latest_quote_of_the_chat(db_session):
+    load_store_catalog(db_session)
+    create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 1}
+    ])
+    create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "DESI-GHEE-500-G", "quantity": 1}
+    ])
+
+    order = place_order(db_session, "naturesfresh", "s1", None,
+                        "rawn", "03467201683", "rawn 03467201683 haan")
+    assert order["total"] == 1700
+    assert order["items"][0]["name"] == "Desi Ghee"
+
+
+def test_placed_quote_is_not_reused_for_a_new_request(db_session):
+    load_store_catalog(db_session)
+    create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 1}
+    ])
+    first = place_order(db_session, "naturesfresh", "s1", None,
+                        "Shoaib", "03467201683", "haan")
+
+    with pytest.raises(OrderError) as error:
+        place_order(db_session, "naturesfresh", "s1", None,
+                    "Sara", "03111234567", "haan confirm")
+
+    assert first["order_id"] in str(error.value)
+    assert "Nothing new was ordered" in str(error.value)
+    assert db_session.query(StoreOrder).count() == 1
+
+
+def test_place_order_needs_confirmation_after_the_quote(db_session):
+    load_store_catalog(db_session)
+    turn_started_at = datetime.utcnow()
+    create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 1}
+    ])
+
+    with pytest.raises(OrderError) as error:
+        place_order(db_session, "naturesfresh", "s1", None, "Ali", "03211234567",
+                    "taramira 250 ml do, Ali 03211234567 haan",
+                    confirmed_after=turn_started_at)
+
+    assert "Show this total" in str(error.value)
+    assert db_session.query(StoreOrder).count() == 0
+
+
 def test_order_tools_use_the_server_session(db_session, monkeypatch):
     monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
     load_store_catalog(db_session)
@@ -834,21 +904,6 @@ def test_order_tools_reject_ai_supplied_session(db_session, monkeypatch):
 
     assert "error" in run_tool("place_order", plain, db_session, None)
     assert db_session.query(StoreOrder).count() == 0
-
-
-def test_place_order_uses_latest_quote_of_the_chat(db_session):
-    load_store_catalog(db_session)
-    create_quote(db_session, "naturesfresh", "s1", [
-        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 1}
-    ])
-    create_quote(db_session, "naturesfresh", "s1", [
-        {"product_id": "DESI-GHEE-500-G", "quantity": 1}
-    ])
-
-    order = place_order(db_session, "naturesfresh", "s1", None,
-                        "rawn", "03467201683", "rawn 03467201683 haan")
-    assert order["total"] == 1700
-    assert order["items"][0]["name"] == "Desi Ghee"
 
 
 # ---------- Receipt tests (Day 8) ----------

@@ -1,24 +1,34 @@
 import json
 import os
 import re
+import traceback
 from datetime import date, timedelta
-from app.services.business import current_business
-from app.services.product_search import search_catalog
-from sqlalchemy.orm import Session
-import re
 
+from sqlalchemy.orm import Session
+
+from app.models import Order
+from app.services.business import current_business
+from app.services.catalog import category_counts, list_categories, list_products
 from app.services.orders import (
     OrderError, create_quote, find_store_order, order_status_dict,
     place_order as place_store_order,
 )
-from app.models import Order
+from app.services.product_search import search_catalog
 from app.services.rag import search_knowledge
 
 ORDER_ID_PATTERN = re.compile(r"^ORD-\d{4}$")
+STORE_ORDER_ID_PATTERN = re.compile(r"^NF-[A-Z0-9]{6}$")
 MAX_QUERY_LENGTH = 300
 DAMAGE_REPORT_WINDOW_DAYS = 2   # returns_and_refunds.md: "report it within 48 hours of delivery"
 RETURN_WINDOW_DAYS = 7          # returns_and_refunds.md: "returned within 7 days of delivery"
+MAX_BROWSE_ITEMS = 40
+RATE_LIST_TIP = (
+    "The full rate list with prices is in 'Browse the rate list' in the menu "
+    "(the menu button on mobile), and it can be downloaded there."
+)
 
+
+# ---------- PakShop order tool (Day 3) ----------
 
 def count_working_days(start, end):
     """Counts Monday to Friday days after start, up to and including end.
@@ -78,6 +88,8 @@ def get_order_status(db: Session, order_id: str) -> dict:
     return result
 
 
+# ---------- Policies (Day 4) ----------
+
 def search_policies(db: Session, query: str) -> dict:
     query = str(query).strip()
     if not query or len(query) > MAX_QUERY_LENGTH:
@@ -101,6 +113,10 @@ def search_policies(db: Session, query: str) -> dict:
             for item in results
         ],
     }
+
+
+# ---------- Catalog (Day 7, 8) ----------
+
 def search_products(db: Session, query: str) -> dict:
     query = str(query).strip()
     if not query or len(query) > MAX_QUERY_LENGTH:
@@ -111,8 +127,34 @@ def search_products(db: Session, query: str) -> dict:
     if result.get("found"):
         result["price_note"] = business.get("price_note")
     return result
-STORE_ORDER_ID_PATTERN = re.compile(r"^NF-[A-Z0-9]{6}$")
 
+
+def browse_catalog(db: Session, category: str) -> dict:
+    business = current_business()
+    wanted = str(category or "").strip().lower()
+
+    if not wanted:
+        return {"categories": category_counts(db, business["id"]), "tip": RATE_LIST_TIP}
+
+    names = list_categories(db, business["id"])
+    match = next((name for name in names if name.lower() == wanted), None)
+    if match is None:
+        match = next((name for name in names if wanted in name.lower()), None)
+    if match is None:
+        return {"found": False, "categories": names, "tip": RATE_LIST_TIP}
+
+    products = list_products(db, business["id"], category=match)
+    return {
+        "found": True,
+        "category": match,
+        "products": products[:MAX_BROWSE_ITEMS],
+        "shortened": len(products) > MAX_BROWSE_ITEMS,
+        "price_note": business.get("price_note"),
+        "tip": RATE_LIST_TIP,
+    }
+
+
+# ---------- Store orders (Day 8) ----------
 
 def prepare_order(db: Session, context: dict, items: list) -> dict:
     business = current_business()["id"]
@@ -128,6 +170,7 @@ def place_order(db: Session, context: dict, customer_name: str, phone: str) -> d
         return place_store_order(
             db, business, context["session_id"], None,
             customer_name, phone, context.get("last_user_message", ""),
+            confirmed_after=context.get("turn_started_at"),
         )
     except OrderError as error:
         return {"error": "The order was not placed.", "problems": error.problems}
@@ -142,6 +185,9 @@ def get_store_order(db: Session, order_id: str) -> dict:
     if order is None:
         return {"found": False, "error": "No order was found with this ID."}
     return order_status_dict(order)
+
+
+# ---------- Tool schemas ----------
 
 ORDER_STATUS_TOOL = {
     "type": "function",
@@ -171,10 +217,10 @@ SEARCH_POLICIES_TOOL = {
     "type": "function",
     "name": "search_policies",
     "description": (
-        "Search PakShop's official policy documents about returns, refunds, warranty, "
-        "shipping, delivery charges and payments. Use this for any question about rules, "
-        "policies, time limits, charges or payment methods, especially when the answer "
-        "is not in your instructions. Returns the most relevant policy sections with their source file."
+        "Search the store's official policy and information documents, for example returns, "
+        "refunds, warranty, delivery, charges, payments or how products are made. Use this for "
+        "any question about rules, time limits or charges, especially when the answer is not in "
+        "your instructions. Returns the most relevant sections with their source file."
     ),
     "parameters": {
         "type": "object",
@@ -183,7 +229,7 @@ SEARCH_POLICIES_TOOL = {
                 "type": "string",
                 "description": (
                     "A short search query IN ENGLISH describing what the customer wants to know, "
-                    "for example 'free delivery threshold' or 'warranty period for electronics'."
+                    "for example 'delivery charges' or 'grinding charges'."
                 )
             }
         },
@@ -192,12 +238,13 @@ SEARCH_POLICIES_TOOL = {
     },
     "strict": True
 }
+
 SEARCH_PRODUCTS_TOOL = {
     "type": "function",
     "name": "search_products",
     "description": (
         "Search the store's current rate list for products, sizes, prices and stock. "
-        "Use this for ANY question about a product or its price. Pass the customer's own words, "
+        "Use this for ANY question about one product or its price. Pass the customer's own words, "
         "including the size if they gave one, for example 'taramira oil 250 ml', "
         "'sarson ka tel 1 litre' or 'aadha kilo desi ghee'. Returns matching products with "
         "product_id, size, price and in_stock, whether the requested size was found, and a price note."
@@ -215,14 +262,38 @@ SEARCH_PRODUCTS_TOOL = {
     },
     "strict": True
 }
+
+BROWSE_CATALOG_TOOL = {
+    "type": "function",
+    "name": "browse_catalog",
+    "description": (
+        "List the store's product categories, or the products in one category. Use it when the "
+        "customer asks for the whole rate list, all products, all prices, all stock, or a category "
+        "like 'spices', 'oils' or 'dry fruits'. Use an empty category to get all categories with "
+        "their product counts."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "category": {
+                "type": "string",
+                "description": "A category name, or an empty string for all categories."
+            }
+        },
+        "required": ["category"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+
 PREPARE_ORDER_TOOL = {
     "type": "function",
     "name": "prepare_order",
     "description": (
         "Prepare an order quote. Use ONLY after search_products gave the exact product_id for "
-        "each item and the customer told you the quantity. The store calculates the prices and "
-        "the total. Nothing is saved as an order yet. Show the returned items and total to the "
-        "customer, then ask for their name, Pakistani mobile number and confirmation."
+        "each item. The store calculates the prices and the total. Nothing is saved as an order "
+        "yet. Show the returned items and total to the customer, then ask for their name, "
+        "Pakistani mobile number and confirmation."
     ),
     "parameters": {
         "type": "object",
@@ -234,7 +305,14 @@ PREPARE_ORDER_TOOL = {
                     "type": "object",
                     "properties": {
                         "product_id": {"type": "string"},
-                        "quantity": {"type": "integer"}
+                        "quantity": {
+                            "type": "integer",
+                            "description": (
+                                "The number the customer clearly asked for. Use 1 if they did not "
+                                "give a number. In Roman Urdu, 'do' or 'de do' at the END of a "
+                                "request means 'give', not 2."
+                            )
+                        }
                     },
                     "required": ["product_id", "quantity"],
                     "additionalProperties": False
@@ -253,9 +331,9 @@ PLACE_ORDER_TOOL = {
     "description": (
         "Place the order for the latest quote prepared in this chat. Call it as soon as the "
         "customer has given their name and Pakistani mobile number AND clearly confirmed "
-        "(for example 'haan', 'ji', 'confirm'). They may give all three in one message, like "
-        "'Bilal 03001234567 haan'. The store remembers the quote; you do not need a quote ID. "
-        "If the result has already_placed true, just share the order ID. "
+        "(for example 'haan', 'ji', 'confirm') after seeing the total. They may give all three "
+        "in one message, like 'Bilal 03001234567 haan'. The store remembers the quote; you do not "
+        "need a quote ID. If the result has already_placed true, just share the order ID. "
         "If the result has problems, explain them to the customer."
     ),
     "parameters": {
@@ -269,6 +347,7 @@ PLACE_ORDER_TOOL = {
     },
     "strict": True
 }
+
 GET_STORE_ORDER_TOOL = {
     "type": "function",
     "name": "get_store_order",
@@ -284,8 +363,12 @@ GET_STORE_ORDER_TOOL = {
     },
     "strict": True
 }
+
+
+# ---------- Registry ----------
+
 TOOLS = [
-    ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL, SEARCH_PRODUCTS_TOOL,
+    ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL, SEARCH_PRODUCTS_TOOL, BROWSE_CATALOG_TOOL,
     PREPARE_ORDER_TOOL, PLACE_ORDER_TOOL, GET_STORE_ORDER_TOOL,
 ]
 
@@ -293,6 +376,7 @@ TOOL_FUNCTIONS = {
     "get_order_status": get_order_status,
     "search_policies": search_policies,
     "search_products": search_products,
+    "browse_catalog": browse_catalog,
     "prepare_order": prepare_order,
     "place_order": place_order,
     "get_store_order": get_store_order,
@@ -321,4 +405,7 @@ def run_tool(name: str, raw_arguments: str, db: Session, context: dict | None = 
             return tool_function(db, context, **arguments)
         return tool_function(db, **arguments)
     except Exception:
+        # Poori tafseel sirf server ke log mein, AI ko sirf aam paigham
+        print(f"[TOOL ERROR] {name} failed:")
+        traceback.print_exc()
         return {"error": "The tool could not be run. Please try again later."}

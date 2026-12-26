@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy.orm import Session
 
 from app.models import Conversation
@@ -31,7 +33,11 @@ def handle_chat(db: Session, session_id: str, message: str):
         message,
         history,
         db=db,
-        context={"session_id": session_id, "last_user_message": message},
+        context={
+            "session_id": session_id,
+            "last_user_message": message,
+            "turn_started_at": datetime.utcnow(),
+        },
     )
 
     conversation = Conversation(

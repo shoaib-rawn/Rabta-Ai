@@ -1,7 +1,4 @@
 import json
-import uuid
-from datetime import datetime, timedelta
-import json
 import re
 import secrets
 import uuid
@@ -11,8 +8,8 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import OrderQuote, Product, StoreOrder, StoreOrderItem
 from app.services.catalog import size_label
-from app.models import OrderQuote, Product
-from app.services.catalog import size_label
+
+# ---------- Constants ----------
 
 ORDER_STATUSES = ("pending", "confirmed", "shipped", "delivered", "cancelled")
 
@@ -28,6 +25,8 @@ MAX_ITEMS = 10
 MAX_QUANTITY = 20
 QUOTE_MINUTES = 15
 DELIVERY_NOTE = "Delivery charges, if any, will be confirmed by the store on WhatsApp."
+RECEIPT_NOTE = "This is an order confirmation, not a tax invoice."
+
 ORDER_ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PHONE_PATTERN = re.compile(r"^03\d{9}$")
 CONFIRM_WORDS = {
@@ -37,15 +36,20 @@ CONFIRM_WORDS = {
 }
 NEGATIVE_WORDS = {"nahi", "nahin", "no", "not", "mat", "cancel", "ruko", "wait", "نہیں", "مت"}
 
+
 class OrderError(ValueError):
     def __init__(self, problems):
         super().__init__("; ".join(problems))
         self.problems = problems
 
 
+# ---------- Status ----------
+
 def can_transition(current: str, new: str) -> bool:
     return new in ALLOWED_TRANSITIONS.get(current, set())
 
+
+# ---------- Quote ----------
 
 def _merge_items(items):
     if not isinstance(items, list) or not items:
@@ -105,6 +109,13 @@ def create_quote(db, business, session_id, items):
     if problems:
         raise OrderError(problems)
 
+    # Sirf aakhri quote zinda: is chat ke purane ADHOORE quotes mita do
+    db.query(OrderQuote).filter(
+        OrderQuote.business == business,
+        OrderQuote.session_id == session_id,
+        OrderQuote.order_id.is_(None),
+    ).delete(synchronize_session=False)
+
     total = sum(line["line_total"] for line in lines)
     quote = OrderQuote(
         id=str(uuid.uuid4()),
@@ -124,6 +135,25 @@ def create_quote(db, business, session_id, items):
         "expires_in_minutes": QUOTE_MINUTES,
         "delivery_note": DELIVERY_NOTE,
     }
+
+
+def latest_quote(db, business, session_id):
+    base = db.query(OrderQuote).filter(
+        OrderQuote.business == business,
+        OrderQuote.session_id == session_id,
+    )
+
+    # Har chat mein zyada se zyada EK adhoora quote hota hai (create_quote baqi mita deta hai)
+    open_quote = base.filter(OrderQuote.order_id.is_(None)).first()
+    if open_quote is not None:
+        return open_quote
+
+    # Koi adhoora nahi: aakhri istemal hua quote ("already placed" batane ke liye)
+    return base.order_by(OrderQuote.created_at.desc()).first()
+
+
+# ---------- Customer details ----------
+
 def is_confirmation(message):
     text = (message or "").lower()
     words = set(re.findall(r"[^\W\d_]+", text))
@@ -153,6 +183,8 @@ def clean_name(raw):
 def mask_phone(phone):
     return f"{phone[:4]}•••{phone[-4:]}"
 
+
+# ---------- Order ----------
 
 def new_order_id(db):
     for _ in range(5):
@@ -184,14 +216,10 @@ def order_to_dict(order, already_placed=False):
         "already_placed": already_placed,
     }
 
-def latest_quote(db, business, session_id):
-    return (
-        db.query(OrderQuote)
-        .filter(OrderQuote.business == business, OrderQuote.session_id == session_id)
-        .order_by(OrderQuote.created_at.desc())
-        .first()
-    )
-def place_order(db, business, session_id, quote_id, customer_name, phone, last_user_message):
+
+def place_order(db, business, session_id, quote_id, customer_name, phone, last_user_message,
+                confirmed_after=None):
+    # Quote ID diya ho to wahi, warna is chat ka aakhri quote (server yaad rakhta hai)
     if quote_id:
         quote = db.get(OrderQuote, str(quote_id))
     else:
@@ -199,9 +227,20 @@ def place_order(db, business, session_id, quote_id, customer_name, phone, last_u
 
     if quote is None or quote.business != business or quote.session_id != session_id:
         raise OrderError(["No order has been prepared in this chat yet. Prepare the order first."])
-  
+
     if quote.order_id:
-        return order_to_dict(db.get(StoreOrder, quote.order_id), already_placed=True)
+        # Wahi quote ID dobara (retry): wahi order wapis (idempotency)
+        if quote_id:
+            return order_to_dict(db.get(StoreOrder, quote.order_id), already_placed=True)
+        # Bina quote ID ke: ye NAYI darkhwast hai, purana order kabhi wapis nahi
+        raise OrderError([
+            f"Order {quote.order_id} from the last quote is already placed. "
+            "Nothing new was ordered. To order more, prepare a new order first."
+        ])
+
+    # Tasdeeq quote ke BAAD aani chahiye: customer ne total dekh kar "haan" kaha ho
+    if confirmed_after and quote.created_at >= confirmed_after:
+        raise OrderError(["Show this total to the customer first, then ask them to confirm."])
 
     if not is_confirmation(last_user_message):
         raise OrderError([
@@ -263,6 +302,17 @@ def place_order(db, business, session_id, quote_id, customer_name, phone, last_u
         return order_to_dict(existing, already_placed=True)
 
     return order_to_dict(order)
+
+
+# ---------- Status lookup and receipt ----------
+
+def find_store_order(db, business, order_id):
+    order = db.get(StoreOrder, order_id)
+    if order is None or order.business != business:
+        return None
+    return order
+
+
 def order_status_dict(order):
     return {
         "found": True,
@@ -276,14 +326,6 @@ def order_status_dict(order):
         "created_at": order.created_at.isoformat() if order.created_at else None,
         "updated_at": order.updated_at.isoformat() if order.updated_at else None,
     }
-
-
-def find_store_order(db, business, order_id):
-    order = db.get(StoreOrder, order_id)
-    if order is None or order.business != business:
-        return None
-    return order
-RECEIPT_NOTE = "This is an order confirmation, not a tax invoice."
 
 
 def receipt_dict(order, business):
