@@ -122,11 +122,11 @@ def prepare_order(db: Session, context: dict, items: list) -> dict:
         return {"error": "The order could not be prepared.", "problems": error.problems}
 
 
-def place_order(db: Session, context: dict, quote_id: str, customer_name: str, phone: str) -> dict:
+def place_order(db: Session, context: dict, customer_name: str, phone: str) -> dict:
     business = current_business()["id"]
     try:
         return place_store_order(
-            db, business, context["session_id"], quote_id,
+            db, business, context["session_id"], None,
             customer_name, phone, context.get("last_user_message", ""),
         )
     except OrderError as error:
@@ -251,24 +251,24 @@ PLACE_ORDER_TOOL = {
     "type": "function",
     "name": "place_order",
     "description": (
-        "Place the order for a quote from prepare_order. Call ONLY after the customer has seen the "
-        "total and clearly confirmed (for example 'haan', 'ji', 'confirm'), and has given their "
-        "name and Pakistani mobile number. If the result has already_placed true, do not place it "
-        "again; just share the order ID. If the result has problems, explain them to the customer."
+        "Place the order for the latest quote prepared in this chat. Call it as soon as the "
+        "customer has given their name and Pakistani mobile number AND clearly confirmed "
+        "(for example 'haan', 'ji', 'confirm'). They may give all three in one message, like "
+        "'Bilal 03001234567 haan'. The store remembers the quote; you do not need a quote ID. "
+        "If the result has already_placed true, just share the order ID. "
+        "If the result has problems, explain them to the customer."
     ),
     "parameters": {
         "type": "object",
         "properties": {
-            "quote_id": {"type": "string"},
             "customer_name": {"type": "string"},
             "phone": {"type": "string", "description": "Pakistani mobile number, like 03001234567."}
         },
-        "required": ["quote_id", "customer_name", "phone"],
+        "required": ["customer_name", "phone"],
         "additionalProperties": False
     },
     "strict": True
 }
-
 GET_STORE_ORDER_TOOL = {
     "type": "function",
     "name": "get_store_order",

@@ -184,12 +184,22 @@ def order_to_dict(order, already_placed=False):
         "already_placed": already_placed,
     }
 
-
+def latest_quote(db, business, session_id):
+    return (
+        db.query(OrderQuote)
+        .filter(OrderQuote.business == business, OrderQuote.session_id == session_id)
+        .order_by(OrderQuote.created_at.desc())
+        .first()
+    )
 def place_order(db, business, session_id, quote_id, customer_name, phone, last_user_message):
-    quote = db.get(OrderQuote, str(quote_id))
-    if quote is None or quote.business != business or quote.session_id != session_id:
-        raise OrderError(["This quote was not found. Prepare the order again."])
+    if quote_id:
+        quote = db.get(OrderQuote, str(quote_id))
+    else:
+        quote = latest_quote(db, business, session_id)
 
+    if quote is None or quote.business != business or quote.session_id != session_id:
+        raise OrderError(["No order has been prepared in this chat yet. Prepare the order first."])
+  
     if quote.order_id:
         return order_to_dict(db.get(StoreOrder, quote.order_id), already_placed=True)
 

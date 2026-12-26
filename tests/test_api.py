@@ -786,9 +786,7 @@ def test_order_tools_use_the_server_session(db_session, monkeypatch):
     )
     assert quote["total"] == 800
 
-    order_args = json.dumps({
-        "quote_id": quote["quote_id"], "customer_name": "Bilal", "phone": "03001234567",
-    })
+    order_args = json.dumps({"customer_name": "Bilal", "phone": "03001234567"})
     not_yet = run_tool("place_order", order_args, db_session, context)
     assert "problems" in not_yet
 
@@ -806,23 +804,41 @@ def test_order_tools_use_the_server_session(db_session, monkeypatch):
 def test_order_tools_reject_ai_supplied_session(db_session, monkeypatch):
     monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
     load_store_catalog(db_session)
-    quote = create_quote(db_session, "naturesfresh", "victim", [
+    create_quote(db_session, "naturesfresh", "victim", [
+        {"product_id": "DESI-GHEE-500-G", "quantity": 1}
+    ])
+    attacker = {"session_id": "attacker", "last_user_message": "haan"}
+
+    with_session = json.dumps({
+        "customer_name": "Attacker", "phone": "03001234567", "session_id": "victim",
+    })
+    assert "error" in run_tool("place_order", with_session, db_session, attacker)
+
+    plain = json.dumps({"customer_name": "Attacker", "phone": "03001234567"})
+    result = run_tool("place_order", plain, db_session, attacker)
+    assert "No order has been prepared" in result["problems"][0]
+
+    assert "error" in run_tool("place_order", plain, db_session, None)
+    assert db_session.query(StoreOrder).count() == 0
+
+
+def test_place_order_uses_latest_quote_of_the_chat(db_session):
+    load_store_catalog(db_session)
+    create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 1}
+    ])
+    create_quote(db_session, "naturesfresh", "s1", [
         {"product_id": "DESI-GHEE-500-G", "quantity": 1}
     ])
 
-    attack = json.dumps({
-        "quote_id": quote["quote_id"], "customer_name": "Attacker",
-        "phone": "03001234567", "session_id": "victim",
-    })
-    result = run_tool(
-        "place_order", attack, db_session,
-        {"session_id": "attacker", "last_user_message": "haan"},
-    )
-    assert "error" in result
+    order = place_order(db_session, "naturesfresh", "s1", None,
+                        "rawn", "03467201683", "rawn 03467201683 haan")
+    assert order["total"] == 1700
+    assert order["items"][0]["name"] == "Desi Ghee"
 
-    no_session = run_tool("place_order", attack, db_session, None)
-    assert "error" in no_session
-    assert db_session.query(StoreOrder).count() == 0
+
+# ---------- Receipt tests (Day 8) ----------
+
 def test_receipt_only_for_the_ordering_chat(client, monkeypatch):
     monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
     db = next(app.dependency_overrides[get_db]())

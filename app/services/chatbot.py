@@ -42,7 +42,7 @@ ROMAN_URDU_WORDS = {
     "liye", "bhi", "aur", "ayega", "milega", "sakta", "sakti",
     # Dukaan ke alfaaz (Nature's Fresh)
     "aadha", "adha", "pao", "paao", "wale", "milta", "milti",
-    "shehad", "sarson", "tel", "chawal", "makhi", "chhoti", "choti",
+    "shehad", "sarson", "tel", "chawal", "makhi", "chhoti", "choti",  "chiye", "chaiye", "chahye", "chahie", "haan", "jee",
 }
 
 
