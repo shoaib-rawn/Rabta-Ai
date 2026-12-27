@@ -8,6 +8,10 @@
   "website": "https://www.naturesfreshpk.com",
   "currency": "PKR",
   "price_note": "Prices are for December 2026 and may change. Please confirm before ordering.",
+    "price_note_translations": {
+    "roman_urdu": "Qeematein December 2026 ki hain aur badal sakti hain. Order se pehle confirm kar lein.",
+    "urdu_script": "قیمتیں دسمبر 2026 کی ہیں اور بدل سکتی ہیں۔ آرڈر سے پہلے تصدیق کر لیں۔"
+  },
   "is_demo": false,
   "tools": [
     "search_products",
@@ -15,6 +19,7 @@
     "search_policies",
     "prepare_order",
     "place_order",
-    "get_store_order"
+    "get_store_order",
+    "get_delivery_charge"
   ]
 }

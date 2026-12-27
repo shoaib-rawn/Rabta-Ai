@@ -932,3 +932,49 @@ def test_receipt_only_for_the_ordering_chat(client, monkeypatch):
         f"/orders/{order['order_id']}/receipt", params={"session_id": "chat-2"}
     )
     assert other.status_code == 404
+def test_small_talk_needs_no_llm():
+    from app.services.chatbot import quick_reply
+
+    assert "Hello" in quick_reply("hlo", "english")
+    assert "Alaikum" in quick_reply("Assalam-o-Alaikum!", "english")
+    assert quick_reply("ok", "english") is None
+    assert quick_reply("hello, desi ghee?", "english") is None
+
+
+def test_rate_limit_uses_backup_model(monkeypatch):
+    from types import SimpleNamespace
+
+    import httpx
+    from openai import RateLimitError
+
+    from app.services import chatbot
+
+    calls = []
+
+    def fake_create(**options):
+        calls.append(options["model"])
+        if options["model"] == "main":
+            response = httpx.Response(429, request=httpx.Request("POST", "http://test"))
+            raise RateLimitError("limit", response=response, body=None)
+        return SimpleNamespace(headers={}, parse=lambda: "ok")
+
+    raw = SimpleNamespace(create=fake_create)
+    fake_client = SimpleNamespace(responses=SimpleNamespace(with_raw_response=raw))
+    monkeypatch.setattr(chatbot, "client", fake_client)
+    monkeypatch.setattr(chatbot, "OPENAI_MODEL", "main")
+    monkeypatch.setattr(chatbot, "FALLBACK_MODEL", "backup")
+    monkeypatch.setattr(chatbot, "primary_blocked_until", 0.0)
+
+    assert chatbot.create_response("test", input="hi") == "ok"
+    assert chatbot.create_response("test", input="hi") == "ok"
+    assert calls == ["main", "backup", "backup"]   # doosri dafa main ko chhera nahi
+def test_price_note_uses_customer_language(monkeypatch):
+    from app.services import chatbot
+
+    monkeypatch.setattr(chatbot, "current_business", lambda: {
+        "price_note": "Prices may change.",
+        "price_note_translations": {"roman_urdu": "Qeematein badal sakti hain."},
+    })
+    answer = "Desi Ghee Rs 3300. Prices may change."
+    assert chatbot.localize_price_note(answer, "roman_urdu").endswith("badal sakti hain.")
+    assert chatbot.localize_price_note(answer, "english") == answer

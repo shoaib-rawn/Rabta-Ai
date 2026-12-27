@@ -1,45 +1,28 @@
-from sqlalchemy import Column
-from sqlalchemy import Integer
-from sqlalchemy import String
-from sqlalchemy import Text
-from sqlalchemy import DateTime
-from sqlalchemy import func
-from sqlalchemy import Date
-from app.database import Base
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import relationship
-from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text
 from datetime import datetime
-class Conversation(Base):
 
+from sqlalchemy import (
+    Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text, func,
+)
+from sqlalchemy.orm import relationship
+
+from app.database import Base
+
+
+# ---------- Chat ----------
+
+class Conversation(Base):
     __tablename__ = "conversations"
 
-    id = Column(
-        Integer,
-        primary_key=True
-    )
-
-    session_id = Column(
-        String(100),
-        nullable=False,
-        index=True
-    )
-
-    message = Column(
-        Text,
-        nullable=False
-    )
-
-    response = Column(
-        Text,
-        nullable=False
-    )
-
-    created_at = Column(
-        DateTime,
-        server_default=func.now()
-    )
+    id = Column(Integer, primary_key=True)
+    session_id = Column(String(100), nullable=False, index=True)
+    message = Column(Text, nullable=False)
+    response = Column(Text, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
     rating = Column(Integer, nullable=True)
+
+
+# ---------- PakShop demo ----------
+
 class Job(Base):
     __tablename__ = "jobs"
 
@@ -48,7 +31,7 @@ class Job(Base):
     result = Column(Text, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
 
-    
+
 class Order(Base):
     __tablename__ = "orders"
 
@@ -59,7 +42,9 @@ class Order(Base):
     order_date = Column(Date, nullable=False)
     delivered_date = Column(Date, nullable=True)
 
-    
+
+# ---------- Knowledge (RAG) ----------
+
 class KnowledgeChunk(Base):
     __tablename__ = "knowledge_chunks"
 
@@ -71,7 +56,10 @@ class KnowledgeChunk(Base):
     embedding = Column(Text, nullable=False)
     embedding_model = Column(String(200), nullable=False)
     created_at = Column(DateTime, server_default=func.now())
-    
+
+
+# ---------- Store catalog and orders ----------
+
 class Product(Base):
     __tablename__ = "products"
 
@@ -94,7 +82,9 @@ class OrderQuote(Base):
     business = Column(String(50), index=True, nullable=False)
     session_id = Column(String(100), index=True, nullable=False)
     items = Column(Text, nullable=False)
-    total = Column(Integer, nullable=False)
+    total = Column(Integer, nullable=False)              # items + delivery
+    address = Column(String(250), nullable=True)
+    delivery_fee = Column(Integer, nullable=True)        # None: dukaan batayegi
     expires_at = Column(DateTime, nullable=False)
     order_id = Column(String(20), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -109,7 +99,9 @@ class StoreOrder(Base):
     quote_id = Column(String(36), unique=True, nullable=False)
     customer_name = Column(String(80), nullable=False)
     phone = Column(String(20), nullable=False)
-    total = Column(Integer, nullable=False)
+    address = Column(String(250), nullable=True)
+    delivery_fee = Column(Integer, nullable=True)
+    total = Column(Integer, nullable=False)              # items + delivery
     status = Column(String(20), nullable=False, default="pending")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

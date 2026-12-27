@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import OrderQuote, Product, StoreOrder, StoreOrderItem
 from app.services.catalog import size_label
+from app.services.delivery import delivery_charge
 
 # ---------- Constants ----------
 
@@ -35,6 +36,10 @@ CONFIRM_WORDS = {
     "ہاں", "جی", "ٹھیک", "کنفرم",
 }
 NEGATIVE_WORDS = {"nahi", "nahin", "no", "not", "mat", "cancel", "ruko", "wait", "نہیں", "مت"}
+# "House No 12" wala "no" inkaar nahi hai
+ADDRESS_NO_PATTERN = re.compile(
+    r"\b(house|flat|street|plot|shop|gali|makan|ghar|block|road|h|st)\.?\s*no\b"
+)
 
 
 class OrderError(ValueError):
@@ -47,6 +52,45 @@ class OrderError(ValueError):
 
 def can_transition(current: str, new: str) -> bool:
     return new in ALLOWED_TRANSITIONS.get(current, set())
+
+
+# ---------- Customer details ----------
+
+def is_confirmation(message):
+    text = ADDRESS_NO_PATTERN.sub(" ", (message or "").lower())
+    words = set(re.findall(r"[^\W\d_]+", text))
+    if words & NEGATIVE_WORDS:
+        return False
+    return bool(words & CONFIRM_WORDS) or "kar do" in text
+
+
+def normalize_phone(raw):
+    digits = re.sub(r"\D", "", str(raw or ""))
+    if digits.startswith("0092"):
+        digits = "0" + digits[4:]
+    elif digits.startswith("92"):
+        digits = "0" + digits[2:]
+    if not PHONE_PATTERN.match(digits):
+        raise OrderError(["Phone number must be a Pakistani mobile number like 03001234567."])
+    return digits
+
+
+def clean_name(raw):
+    name = " ".join(str(raw or "").split())
+    if not 2 <= len(name) <= 80:
+        raise OrderError(["Please share a name between 2 and 80 characters."])
+    return name
+
+
+def clean_address(raw):
+    address = " ".join(str(raw or "").split())
+    if not 10 <= len(address) <= 250:
+        raise OrderError(["Please share the full address with house, street and area."])
+    return address
+
+
+def mask_phone(phone):
+    return f"{phone[:4]}•••{phone[-4:]}"
 
 
 # ---------- Quote ----------
@@ -75,7 +119,8 @@ def _merge_items(items):
     return merged
 
 
-def create_quote(db, business, session_id, items):
+def create_quote(db, business, session_id, items, address=None):
+    address = clean_address(address) if address else None
     merged = _merge_items(items)
     products = {
         product.id: product
@@ -109,6 +154,12 @@ def create_quote(db, business, session_id, items):
     if problems:
         raise OrderError(problems)
 
+    # Pata diya ho to delivery charge code se. Ilaqa na mile to fee None, andaza nahi
+    items_total = sum(line["line_total"] for line in lines)
+    delivery = delivery_charge(business, address) if address else None
+    fee = delivery["fee"] if delivery else None
+    total = items_total + (fee or 0)
+
     # Sirf aakhri quote zinda: is chat ke purane ADHOORE quotes mita do
     db.query(OrderQuote).filter(
         OrderQuote.business == business,
@@ -116,13 +167,14 @@ def create_quote(db, business, session_id, items):
         OrderQuote.order_id.is_(None),
     ).delete(synchronize_session=False)
 
-    total = sum(line["line_total"] for line in lines)
     quote = OrderQuote(
         id=str(uuid.uuid4()),
         business=business,
         session_id=session_id,
         items=json.dumps(lines),
         total=total,
+        address=address,
+        delivery_fee=fee,
         expires_at=datetime.utcnow() + timedelta(minutes=QUOTE_MINUTES),
     )
     db.add(quote)
@@ -131,9 +183,13 @@ def create_quote(db, business, session_id, items):
     return {
         "quote_id": quote.id,
         "items": lines,
+        "items_total": items_total,
+        "delivery_area": delivery["area"] if delivery else None,
+        "delivery_fee": fee,
         "total": total,
+        "address_needed": address is None,
         "expires_in_minutes": QUOTE_MINUTES,
-        "delivery_note": DELIVERY_NOTE,
+        "delivery_note": delivery["note"] if delivery else DELIVERY_NOTE,
     }
 
 
@@ -152,38 +208,6 @@ def latest_quote(db, business, session_id):
     return base.order_by(OrderQuote.created_at.desc()).first()
 
 
-# ---------- Customer details ----------
-
-def is_confirmation(message):
-    text = (message or "").lower()
-    words = set(re.findall(r"[^\W\d_]+", text))
-    if words & NEGATIVE_WORDS:
-        return False
-    return bool(words & CONFIRM_WORDS) or "kar do" in text
-
-
-def normalize_phone(raw):
-    digits = re.sub(r"\D", "", str(raw or ""))
-    if digits.startswith("0092"):
-        digits = "0" + digits[4:]
-    elif digits.startswith("92"):
-        digits = "0" + digits[2:]
-    if not PHONE_PATTERN.match(digits):
-        raise OrderError(["Phone number must be a Pakistani mobile number like 03001234567."])
-    return digits
-
-
-def clean_name(raw):
-    name = " ".join(str(raw or "").split())
-    if not 2 <= len(name) <= 80:
-        raise OrderError(["Please share a name between 2 and 80 characters."])
-    return name
-
-
-def mask_phone(phone):
-    return f"{phone[:4]}•••{phone[-4:]}"
-
-
 # ---------- Order ----------
 
 def new_order_id(db):
@@ -195,6 +219,7 @@ def new_order_id(db):
 
 
 def order_to_dict(order, already_placed=False):
+    # Pata yahan jaan boojh kar nahi: ye nateeja AI ko jata hai
     return {
         "order_id": order.id,
         "status": order.status,
@@ -208,17 +233,19 @@ def order_to_dict(order, already_placed=False):
             }
             for item in order.items
         ],
+        "items_total": order.total - (order.delivery_fee or 0),
+        "delivery_fee": order.delivery_fee,
         "total": order.total,
         "customer_name": order.customer_name,
         "phone": mask_phone(order.phone),
         "created_at": order.created_at.isoformat() if order.created_at else None,
-        "delivery_note": DELIVERY_NOTE,
+        "delivery_note": DELIVERY_NOTE if order.delivery_fee is None else None,
         "already_placed": already_placed,
     }
 
 
 def place_order(db, business, session_id, quote_id, customer_name, phone, last_user_message,
-                confirmed_after=None):
+                confirmed_after=None, require_address=False):
     # Quote ID diya ho to wahi, warna is chat ka aakhri quote (server yaad rakhta hai)
     if quote_id:
         quote = db.get(OrderQuote, str(quote_id))
@@ -237,6 +264,9 @@ def place_order(db, business, session_id, quote_id, customer_name, phone, last_u
             f"Order {quote.order_id} from the last quote is already placed. "
             "Nothing new was ordered. To order more, prepare a new order first."
         ])
+
+    if require_address and not quote.address:
+        raise OrderError(["Ask for the full delivery address, then prepare the order again."])
 
     # Tasdeeq quote ke BAAD aani chahiye: customer ne total dekh kar "haan" kaha ho
     if confirmed_after and quote.created_at >= confirmed_after:
@@ -275,6 +305,8 @@ def place_order(db, business, session_id, quote_id, customer_name, phone, last_u
         quote_id=quote.id,
         customer_name=name,
         phone=phone_number,
+        address=quote.address,
+        delivery_fee=quote.delivery_fee,
         total=quote.total,
         status="pending",
     )
@@ -331,6 +363,7 @@ def order_status_dict(order):
 def receipt_dict(order, business):
     data = order_to_dict(order)
     data.pop("already_placed", None)
+    data["address"] = order.address   # sirf order wali chat ki receipt mein
     data["store"] = {
         "name": business["display_name"],
         "address": business.get("address"),

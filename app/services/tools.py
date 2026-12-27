@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import Order
 from app.services.business import current_business
 from app.services.catalog import category_counts, list_categories, list_products
+from app.services.delivery import delivery_charge, load_delivery
 from app.services.orders import (
     OrderError, create_quote, find_store_order, order_status_dict,
     place_order as place_store_order,
@@ -154,12 +155,26 @@ def browse_catalog(db: Session, category: str) -> dict:
     }
 
 
-# ---------- Store orders (Day 8) ----------
+# ---------- Delivery (Day 9) ----------
 
-def prepare_order(db: Session, context: dict, items: list) -> dict:
+def get_delivery_charge(db: Session, area: str) -> dict:
+    business = current_business()["id"]
+    area = str(area or "").strip()[:250]
+    if area:
+        return delivery_charge(business, area)
+
+    data = load_delivery(business)
+    if data is None:
+        return {"found": False, "message": "The store confirms delivery charges on WhatsApp."}
+    return {"zones": data["zones"], "other_cities": data["other_cities"]}
+
+
+# ---------- Store orders (Day 8, 9) ----------
+
+def prepare_order(db: Session, context: dict, items: list, address: str = "") -> dict:
     business = current_business()["id"]
     try:
-        return create_quote(db, business, context["session_id"], items)
+        return create_quote(db, business, context["session_id"], items, address=address or None)
     except OrderError as error:
         return {"error": "The order could not be prepared.", "problems": error.problems}
 
@@ -171,6 +186,7 @@ def place_order(db: Session, context: dict, customer_name: str, phone: str) -> d
             db, business, context["session_id"], None,
             customer_name, phone, context.get("last_user_message", ""),
             confirmed_after=context.get("turn_started_at"),
+            require_address=True,
         )
     except OrderError as error:
         return {"error": "The order was not placed.", "problems": error.problems}
@@ -179,7 +195,10 @@ def place_order(db: Session, context: dict, customer_name: str, phone: str) -> d
 def get_store_order(db: Session, order_id: str) -> dict:
     order_id = str(order_id).strip().upper()
     if not STORE_ORDER_ID_PATTERN.match(order_id):
-        return {"found": False, "error": "Order IDs look like NF-7K3Q9A."}
+        return {
+            "found": False,
+            "error": "Order IDs start with NF- followed by 6 letters or numbers.",
+        }
 
     order = find_store_order(db, current_business()["id"], order_id)
     if order is None:
@@ -218,9 +237,9 @@ SEARCH_POLICIES_TOOL = {
     "name": "search_policies",
     "description": (
         "Search the store's official policy and information documents, for example returns, "
-        "refunds, warranty, delivery, charges, payments or how products are made. Use this for "
-        "any question about rules, time limits or charges, especially when the answer is not in "
-        "your instructions. Returns the most relevant sections with their source file."
+        "refunds, warranty, payments, grinding charges or how products are made. Use this for "
+        "questions about rules or time limits when the answer is not in your instructions. "
+        "Returns the most relevant sections with their source file."
     ),
     "parameters": {
         "type": "object",
@@ -229,7 +248,7 @@ SEARCH_POLICIES_TOOL = {
                 "type": "string",
                 "description": (
                     "A short search query IN ENGLISH describing what the customer wants to know, "
-                    "for example 'delivery charges' or 'grinding charges'."
+                    "for example 'return policy' or 'grinding charges'."
                 )
             }
         },
@@ -286,14 +305,34 @@ BROWSE_CATALOG_TOOL = {
     "strict": True
 }
 
+DELIVERY_CHARGE_TOOL = {
+    "type": "function",
+    "name": "get_delivery_charge",
+    "description": (
+        "Get the delivery charge for an area or address. Use an empty area for the full list. "
+        "If fee is null, tell the customer what the note says."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "area": {
+                "type": "string",
+                "description": "Area or address, for example 'G-9/4', or an empty string."
+            }
+        },
+        "required": ["area"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
+
 PREPARE_ORDER_TOOL = {
     "type": "function",
     "name": "prepare_order",
     "description": (
         "Prepare an order quote. Use ONLY after search_products gave the exact product_id for "
-        "each item. The store calculates the prices and the total. Nothing is saved as an order "
-        "yet. Show the returned items and total to the customer, then ask for their name, "
-        "Pakistani mobile number and confirmation."
+        "each item. The store calculates prices, delivery and the total. Nothing is ordered yet. "
+        "When the customer gives their address, call it again with the same items and the address."
     ),
     "parameters": {
         "type": "object",
@@ -317,9 +356,16 @@ PREPARE_ORDER_TOOL = {
                     "required": ["product_id", "quantity"],
                     "additionalProperties": False
                 }
+            },
+            "address": {
+                "type": "string",
+                "description": (
+                    "Full delivery address in the customer's own words, or an empty string "
+                    "if they have not given it yet."
+                )
             }
         },
-        "required": ["items"],
+        "required": ["items", "address"],
         "additionalProperties": False
     },
     "strict": True
@@ -329,11 +375,9 @@ PLACE_ORDER_TOOL = {
     "type": "function",
     "name": "place_order",
     "description": (
-        "Place the order for the latest quote prepared in this chat. Call it as soon as the "
-        "customer has given their name and Pakistani mobile number AND clearly confirmed "
-        "(for example 'haan', 'ji', 'confirm') after seeing the total. They may give all three "
-        "in one message, like 'Bilal 03001234567 haan'. The store remembers the quote; you do not "
-        "need a quote ID. If the result has already_placed true, just share the order ID. "
+        "Place the order for the latest quote in this chat. Call it only when the customer has "
+        "seen the final total and then clearly confirmed ('haan', 'ji', 'confirm'). Use the name "
+        "and mobile number they gave earlier in the chat. You do not need a quote ID. "
         "If the result has problems, explain them to the customer."
     ),
     "parameters": {
@@ -352,8 +396,8 @@ GET_STORE_ORDER_TOOL = {
     "type": "function",
     "name": "get_store_order",
     "description": (
-        "Look up a Nature's Fresh order by its order ID (like NF-7K3Q9A) to tell the customer "
-        "its status. Returns the status, items and total."
+        "Look up a Nature's Fresh order by its order ID (NF- followed by 6 letters or numbers) "
+        "to tell the customer its status. Returns the status, items and total."
     ),
     "parameters": {
         "type": "object",
@@ -369,7 +413,7 @@ GET_STORE_ORDER_TOOL = {
 
 TOOLS = [
     ORDER_STATUS_TOOL, SEARCH_POLICIES_TOOL, SEARCH_PRODUCTS_TOOL, BROWSE_CATALOG_TOOL,
-    PREPARE_ORDER_TOOL, PLACE_ORDER_TOOL, GET_STORE_ORDER_TOOL,
+    DELIVERY_CHARGE_TOOL, PREPARE_ORDER_TOOL, PLACE_ORDER_TOOL, GET_STORE_ORDER_TOOL,
 ]
 
 TOOL_FUNCTIONS = {
@@ -377,6 +421,7 @@ TOOL_FUNCTIONS = {
     "search_policies": search_policies,
     "search_products": search_products,
     "browse_catalog": browse_catalog,
+    "get_delivery_charge": get_delivery_charge,
     "prepare_order": prepare_order,
     "place_order": place_order,
     "get_store_order": get_store_order,

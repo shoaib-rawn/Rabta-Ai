@@ -10,10 +10,9 @@ const nastaliq = Noto_Nastaliq_Urdu({
 });
 
 export const metadata: Metadata = {
-  title: "Rabta | PakShop support",
+   title: "Rabta | Nature's Fresh Organic Store",
   description:
-    "Ask PakShop about orders, delivery, returns and warranty in English, Urdu or Roman Urdu.",
-};
+    "Ask Nature's Fresh about products, prices, delivery and orders in English, Urdu or Roman Urdu.",};
 
 export const viewport: Viewport = {
   width: "device-width",
