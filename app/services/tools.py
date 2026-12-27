@@ -11,7 +11,8 @@ from app.services.business import current_business
 from app.services.catalog import category_counts, list_categories, list_products
 from app.services.delivery import delivery_charge, load_delivery
 from app.services.orders import (
-    OrderError, create_quote, find_store_order, order_status_dict,
+    OrderError, create_quote, find_store_order, is_confirmation, latest_quote,
+    order_status_dict,
     place_order as place_store_order,
 )
 from app.services.product_search import search_catalog
@@ -171,8 +172,46 @@ def get_delivery_charge(db: Session, area: str) -> dict:
 
 # ---------- Store orders (Day 8, 9) ----------
 
+def fix_do_quantity(items, message):
+    """'taramira oil 250 ml do': aakhri 'do' = dena, 2 nahi."""
+    words = re.findall(r"\d+|[a-z]+", (message or "").lower())
+    means_give = bool(words) and words[-1] == "do" and words.count("do") == 1
+    if not means_give or {"2", "two"} & set(words):
+        return items
+    if isinstance(items, list) and len(items) == 1 and isinstance(items[0], dict):
+        if items[0].get("quantity") == 2:
+            return [{**items[0], "quantity": 1}]
+    return items
+
+
+def already_confirmed(db, business, context, items):
+    """Customer ne isi quote par 'haan' keh diya: naya quote nahi, order banao."""
+    message = context.get("last_user_message", "")
+    started = context.get("turn_started_at")
+    quote = latest_quote(db, business, context["session_id"])
+    if not started or quote is None or quote.order_id or not quote.address:
+        return False
+    if quote.created_at >= started or quote.expires_at < started:
+        return False
+    if len(message) > 40 or not is_confirmation(message):
+        return False
+
+    saved = {line["product_id"]: line["quantity"] for line in json.loads(quote.items)}
+    asked = {
+        str(item.get("product_id", "")).upper(): item.get("quantity")
+        for item in items if isinstance(item, dict)
+    }
+    return saved == asked
+
+
 def prepare_order(db: Session, context: dict, items: list, address: str = "") -> dict:
     business = current_business()["id"]
+    items = fix_do_quantity(items, context.get("last_user_message", ""))
+    if already_confirmed(db, business, context, items):
+        return {
+            "already_confirmed": True,
+            "next_step": "The customer confirmed this quote. Call place_order now.",
+        }
     try:
         return create_quote(db, business, context["session_id"], items, address=address or None)
     except OrderError as error:

@@ -271,7 +271,7 @@ def needs_roman_urdu_rewrite(message, answer, history=None):
     words = re.findall(r"[a-zA-Z]+", answer.lower())
     roman = sum(1 for word in words if word in ROMAN_URDU_WORDS)
     english = sum(1 for word in words if word in ENGLISH_MARKERS)
-    return roman == 0 and english >= 2
+    return english >= 2 and english > roman * 2
 
 
 def replace_hindi_words(text):
