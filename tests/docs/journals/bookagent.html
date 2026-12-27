@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Agents: Zero to Hero with Rabta</title>
+<style>
+  :root {
+    --jade: #0F5257; --mint: #EAF4F1; --ink: #1a2b2e; --soft: #5a6e71;
+    --amber: #b45309; --card: #ffffff; --line: #d7e5e0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    background: #f6faf8; color: var(--ink);
+    max-width: 820px; margin: 0 auto; padding: 24px 20px 80px;
+    line-height: 1.7; font-size: 17px;
+  }
+  h1 { color: var(--jade); font-size: 2rem; border-bottom: 3px solid var(--jade); padding-bottom: 8px; }
+  h2 {
+    color: var(--jade); margin-top: 48px; font-size: 1.5rem;
+    border-left: 5px solid var(--jade); padding-left: 12px;
+    page-break-before: always;
+  }
+  h3 { color: var(--ink); margin-top: 28px; font-size: 1.15rem; }
+  .kid {
+    background: #fff8e6; border-left: 4px solid var(--amber);
+    padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 14px 0;
+  }
+  .kid::before { content: "🧒 Aasaan misaal: "; font-weight: bold; color: var(--amber); }
+  .pro {
+    background: var(--mint); border-left: 4px solid var(--jade);
+    padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 14px 0;
+  }
+  .pro::before { content: "👔 Professional: "; font-weight: bold; color: var(--jade); }
+  .rabta {
+    background: var(--card); border: 1px solid var(--line);
+    padding: 12px 16px; border-radius: 8px; margin: 14px 0;
+  }
+  .rabta::before { content: "🏪 Rabta mein: "; font-weight: bold; color: var(--jade); }
+  pre {
+    background: #10302f; color: #d9f2ea; padding: 14px 16px;
+    border-radius: 8px; overflow-x: auto; font-size: 14px; line-height: 1.5;
+    font-family: Consolas, Menlo, monospace;
+  }
+  code { font-family: Consolas, Menlo, monospace; background: #e4efeb; padding: 1px 5px; border-radius: 4px; font-size: 0.92em; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 15px; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+  th { background: var(--mint); color: var(--jade); }
+  .qa {
+    background: var(--card); border: 2px solid var(--jade);
+    border-radius: 10px; padding: 14px 16px; margin: 18px 0;
+  }
+  .qa .q { font-weight: bold; color: var(--jade); }
+  .remember {
+    background: var(--jade); color: #fff; padding: 14px 18px;
+    border-radius: 10px; margin: 24px 0; font-style: italic;
+  }
+  .toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 22px; }
+  .toc a { color: var(--jade); text-decoration: none; }
+  .toc li { margin: 4px 0; }
+  .tag { display: inline-block; background: var(--mint); color: var(--jade); border-radius: 20px; padding: 1px 10px; font-size: 13px; margin-left: 6px; }
+  @media print { body { font-size: 12pt; } pre { font-size: 10pt; } }
+</style>
+</head>
+<body>
+
+<h1>🦸 AI Agents: Zero to Hero</h1>
+<p><b>Rabta AI ke saath</b> &mdash; har concept ek asli project (Nature's Fresh Organic Store, Islamabad) ki misaal se.<br>
+<i>Shoaib Hassan &middot; December 2026</i></p>
+
+<div class="toc">
+<b>📚 Chapters</b>
+<ol>
+  <li><a href="#ch1">Introduction to AI Agents</a> <span class="tag">Day 1&ndash;3</span></li>
+  <li><a href="#ch2">How AI Agents Work</a> <span class="tag">Day 3</span></li>
+  <li><a href="#ch3">Types of AI Agents</a> <span class="tag">Day 3&ndash;8</span></li>
+  <li><a href="#ch4">LLMs, Tools and Memory</a> <span class="tag">Day 1, 8</span></li>
+  <li><a href="#ch5">Agent Planning and Reasoning</a> <span class="tag">Day 8</span></li>
+  <li><a href="#ch6">Tool Calling and APIs</a> <span class="tag">Day 3, 8</span></li>
+  <li><a href="#ch7">RAG for AI Agents</a> <span class="tag">Day 4, 7</span></li>
+  <li><a href="#ch8">Single vs Multi-Agent Systems</a> <span class="tag">Day 5</span></li>
+  <li><a href="#ch9">Building an AI Agent, Step by Step</a> <span class="tag">Day 1&ndash;8</span></li>
+  <li><a href="#ch10">Real World Use Cases</a> <span class="tag">Day 7&ndash;8</span></li>
+  <li><a href="#ch11">Safety, Evaluation and Limitations</a> <span class="tag">Day 5&ndash;8</span></li>
+  <li><a href="#ch12">Deployment and the Future</a> <span class="tag">Day 9+</span></li>
+</ol>
+</div>
+
+<!-- ================= CHAPTER 1 ================= -->
+<h2 id="ch1">Chapter 1: Introduction to AI Agents</h2>
+
+<div class="kid">Ek <b>chatbot</b> wo dost hai jo sirf <b>baat</b> karta hai. Ek <b>agent</b> wo dukaan ka mulazim hai jo baat ke saath <b>kaam bhi</b> karta hai: register dekhta hai, bill banata hai, order likhta hai. Dono se "sarson ka tel kitne ka hai?" poochho: chatbot <i>andaza</i> lagayega, agent <i>register dekh kar</i> batayega.</div>
+
+<div class="pro">Agent = <b>LLM + tools + loop + memory</b>. LLM samajhta aur faisla karta hai; tools duniya se jorte hain (database, API); loop qadam-ba-qadam kaam chalata hai. Sab se bara farq <b>asar</b> ka hai: chatbot ki ghalti ek ghalat jumla hai, agent ki ghalti <b>ghalat order aur asli paisa</b>. Isi liye agent ki engineering (validation, confirmation, idempotency) chatbot se kahin sakht hoti hai.</div>
+
+<div class="rabta">Rabta ka safar yehi evolution hai:
+<table>
+<tr><th>Din</th><th>Kya tha</th><th>Qisam</th></tr>
+<tr><td>Day 1&ndash;2</td><td>Jawab deta tha, yaad rakhta tha</td><td>Chatbot</td></tr>
+<tr><td>Day 3</td><td><code>get_order_status</code>: pehla tool, database khud dekha</td><td>Tool-using agent</td></tr>
+<tr><td>Day 7</td><td>185 asli products, exact prices tool se</td><td>Grounded agent</td></tr>
+<tr><td>Day 8</td><td><code>place_order</code>: asli order likha</td><td><b>Action agent</b></td></tr>
+</table>
+</div>
+
+<div class="qa"><span class="q">Q: Chatbot aur agent ka farq ek line mein?</span><br>
+A: Chatbot sirf text banata hai; agent tools se <b>duniya mein kaam</b> karta hai, is liye uski ghalti ki qeemat aur hifazat ki zaroorat dono zyada hain.</div>
+
+<div class="qa"><span class="q">Q: Har cheez agent kyun nahi bana dete?</span><br>
+A: Har tool call ek aur LLM request hai (kharcha + waqt), aur har likhne wala tool ek naya khatra. Jo kaam sirf baat se ho jaye, wahan tools ka bojh bekaar hai.</div>
+
+<div class="remember">💡 Yaad rakhein: Agent ki pehchaan "smart jawab" nahi, <b>"zimmedar kaam"</b> hai.</div>
+
+<!-- ================= CHAPTER 2 ================= -->
+<h2 id="ch2">Chapter 2: How AI Agents Work</h2>
+
+<div class="kid">Naukar ko kaha: "chai banao." Wo <b>dekhta</b> hai (doodh hai?), <b>faisla</b> karta hai (lana parega), <b>kaam</b> karta hai (dukaan jata hai), nateeja <b>dekhta</b> hai (doodh mil gaya), aur aakhir mein <b>batata</b> hai ("chai tayyar"). Ek chakkar mein, aur zaroorat ho to kai chakkar.</div>
+
+<div class="pro">Agent loop ka har round: LLM ko (prompt + history + tools) bhejo &rarr; wo ya <b>tool maangta</b> hai (function call: naam + JSON arguments) ya <b>final jawab</b> deta hai. Tool ka nateeja <code>call_id</code> ke saath wapis jata hai taa ke LLM ko pata ho kaunsa nateeja kis darkhwast ka hai. Rounds ki <b>had</b> lazmi hai: bina had ke agent tools mein gol chakkar laga sakta hai, aur har chakkar paisa hai.</div>
+
+<div class="rabta">Rabta ka asli loop (<code>chatbot.py</code>), jo har message par chalta hai:
+<pre><code>for round_number in range(MAX_TOOL_ROUNDS):      # had: 5
+    response = client.responses.create(
+        instructions=instructions,                # prompt + language rule
+        input=input_items,                        # history + tool results
+        tools=tools,                              # SIRF is business ke tools
+    )
+    if not function_calls:
+        return ensure_language(...)               # final jawab + safai
+    result = run_tool(call.name, call.arguments, db, context)
+    input_items.append({"type": "function_call_output",
+                        "call_id": call.call_id,
+                        "output": json.dumps(result)})</code></pre>
+Day 8 ka sabaq: 2 cheezon ka order = search + search + prepare + jawab = <b>4 rounds</b>. Had 3 thi to order adhoora reh jata tha; 5 ki.
+</div>
+
+<div class="qa"><span class="q">Q: <code>call_id</code> kya kaam karta hai?</span><br>
+A: Jab ek round mein kai tools mange jayein, to ye jorta hai ke kaunsa nateeja kis call ka hai. Iske bagair model nateeje mila deta.</div>
+
+<div class="qa"><span class="q">Q: Ek chat message = ek LLM request?</span><br>
+A: Nahi! Tool rounds ki wajah se 2&ndash;4 requests, aur language fix ho to +1. Rabta mein isi liye 100 requests/day ki had sirf 30&ndash;50 messages bani.</div>
+
+<div class="remember">💡 Yaad rakhein: Loop ki har iteration <b>paisa aur waqt</b> hai. Rounds ginna LLMOps ka pehla qadam hai.</div>
+
+<!-- ================= CHAPTER 3 ================= -->
+<h2 id="ch3">Chapter 3: Types of AI Agents</h2>
+
+<div class="kid">Mulazim ke darje hote hain: ek sirf <b>baatein</b> karta hai, ek <b>register dekh kar</b> batata hai, ek <b>bill banata aur order likhta</b> hai, aur bare kaam ke liye <b>poori team</b> hoti hai: ek parhta hai, ek jaanchta hai, ek likhta hai.</div>
+
+<div class="pro">Amli taqseem <b>taaqat aur khatre</b> ke hisaab se hoti hai:
+<table>
+<tr><th>Qisam</th><th>Taaqat</th><th>Ghalti ka asar</th><th>Hifazat</th></tr>
+<tr><td>Conversational</td><td>Sirf text</td><td>Ghalat jumla</td><td>Prompt</td></tr>
+<tr><td>Read-tool agent</td><td>Data parhta hai</td><td>Ghalat jawab</td><td>+ validation, minimization</td></tr>
+<tr><td><b>Action agent</b></td><td>Data <b>likhta</b> hai</td><td><b>Asli nuqsan</b></td><td>+ confirmation, idempotency, identity</td></tr>
+<tr><td>Multi-agent</td><td>Team</td><td>Mehnga + complex</td><td>+ least privilege, human approval</td></tr>
+</table>
+</div>
+
+<div class="rabta">Rabta mein <b>charon</b> qismein mojood hain:
+<ul>
+<li><b>Conversational:</b> "hlo" ka jawab, koi tool nahi</li>
+<li><b>Read tools:</b> <code>search_products</code>, <code>browse_catalog</code>, <code>get_store_order</code>, <code>search_policies</code></li>
+<li><b>Action tools:</b> <code>prepare_order</code> (quote) &rarr; <code>place_order</code> (asli order, 6 checks ke baad)</li>
+<li><b>Multi-agent:</b> complaint crew (Analyst &rarr; Policy Checker &rarr; Writer), human approval ke saath</li>
+</ul>
+Aur har qisam par hifazat <b>mukhtalif</b> hai: status check ID se kahin se bhi, lekin receipt sirf order wali chat se (naam hai is mein!).
+</div>
+
+<div class="qa"><span class="q">Q: Read aur write tools ko alag kyun treat kiya?</span><br>
+A: Write tool ki ghalti wapis nahi hoti (ghalat order ban gaya to ban gaya). Is liye confirmation code mein, idempotency database mein, aur identity server se: ye sab sirf write tools par hain.</div>
+
+<div class="remember">💡 Yaad rakhein: Agent ki qisam uske <b>sab se khatarnak tool</b> se tay hoti hai.</div>
+
+<!-- ================= CHAPTER 4 ================= -->
+<h2 id="ch4">Chapter 4: LLMs, Tools and Memory</h2>
+
+<div class="kid">LLM ek <b>bhoolakkar dost</b> hai: har mulaqat ke baad sab bhool jata hai. Tools uske <b>haath</b> hain. Aur memory? Wo <b>diary</b> jo aap likhte ho aur har mulaqat se pehle aakhri 5 panay sunate ho. Lekin khabardar: diary mein sirf <b>baatein</b> likhi hain, <b>hisaab ki parchiyan nahi</b>!</div>
+
+<div class="pro">Teen hisse:
+<ul>
+<li><b>LLM:</b> stateless. Har call aazad; "yaaddasht" sirf wo hai jo request mein bheja.</li>
+<li><b>Short-term memory:</b> history ki <b>sliding window</b> (aakhri N baatein). Tokens aur context limit ki wajah se chhoti rakhi jati hai.</li>
+<li><b>Long-term memory / state:</b> database. ⭐ Sab se bara usool: <b>kaam ki state model ki memory mein nahi, server par.</b> History mein sirf text save hota hai; tool results (IDs, quotes) usme nahi hote, aur window se purani cheezein gir jati hain.</li>
+</ul></div>
+
+<div class="rabta">Ye usool Rabta ne ek <b>asli bug</b> se seekha. Customer ne likha "rawn 03467201683 haan", aur bot baar baar naya quote banata raha: usey <code>quote_id</code> yaad hi nahi tha, kyunke wo tool ke nateeje mein tha, history ke text mein nahi. Hal: server khud yaad rakhta hai:
+<pre><code># Sliding window (chat_service.py)
+.order_by(Conversation.id.desc()).limit(HISTORY_LIMIT)   # aakhri 5
+
+# State server par (orders.py): chat ka khula quote EK hi hota hai
+def latest_quote(db, business, session_id):
+    return base.filter(OrderQuote.order_id.is_(None)).first()</code></pre>
+Ab <code>place_order(name, phone)</code> ko quote ID chahiye hi nahi: model kuch bhoole, order phir bhi sahi banta hai.
+</div>
+
+<div class="qa"><span class="q">Q: AI ko memory kaise di?</span><br>
+A: Di nahi, <b>naql</b> banayi: har request ke saath database se aakhri 5 baatein. AI ab bhi stateless hai.</div>
+
+<div class="qa"><span class="q">Q: Agent ki state kahan honi chahiye, aur kyun?</span><br>
+A: Server/database par. Model ki history <b>kachchi</b> memory hai: text-only, limited, truncate hoti hai. Jo cheez kaam ke liye zaroori hai (quote, cart, order) wo kabhi sirf model ke bharose nahi.</div>
+
+<div class="remember">💡 Yaad rakhein: <b>"State belongs on the server, not in the model's memory."</b> Ye ek line aadhi agent engineering hai.</div>
+<h3>🎤 10 Interview Questions</h3>
+<div class="qa"><span class="q">1. Chatbot aur agent mein farq?</span><br>A: Chatbot text banata hai. Agent tools se kaam bhi karta hai. Rabta database se qeemat dekhta hai aur tasdeeq ke baad order likhta hai.</div>
+<div class="qa"><span class="q">2. Rabta kab agent bana?</span><br>A: Day 3 par, jab use get_order_status tool mila. Day 8 par place_order ke saath wo action agent bana.</div>
+<div class="qa"><span class="q">3. Agent ke bunyaadi hisse?</span><br>A: LLM faisla karta hai, tools kaam karte hain, loop qadam jorta hai, aur memory ya state pichla haal rakhti hai.</div>
+<div class="qa"><span class="q">4. Agent aur aam automation mein farq?</span><br>A: Automation ka raasta pehle se tay hota hai. Agent mein model haalat dekh kar agla tool chunta hai. Pakke qadam main phir bhi code mein rakhta hoon.</div>
+<div class="qa"><span class="q">5. Agent kab NAHI banana chahiye?</span><br>A: Jab kaam ke qadam pakke hon ya ek query kaafi ho. Agent kharcha, waqt aur ghalti ke naye raaste laata hai.</div>
+<div class="qa"><span class="q">6. Tumhara agent kya masla hal karta hai?</span><br>A: Customer English, Urdu ya Roman Urdu mein qeemat poochta, order deta aur status dekhta hai. Data dukaan ke catalog aur orders se aata hai.</div>
+<div class="qa"><span class="q">7. Grounding kya hai?</span><br>A: Jawab ko asli data se jorna. Rabta qeemat apni yaad se nahi, search_products ke nateeje se batata hai.</div>
+<div class="qa"><span class="q">8. Agent ko kitni azaadi deni chahiye?</span><br>A: Ghalti ki qeemat ke hisaab se. Product dhoondna azaad hai, order ke liye customer ki tasdeeq, aur complaint draft ke liye insaan ki approval chahiye.</div>
+<div class="qa"><span class="q">9. Agent ka sab se bara khatra?</span><br>A: Ghalat kaam, ya kaam kiye bagair "ho gaya" kehna. Isi liye order ID sirf database mein order banne ke baad milta hai.</div>
+<div class="qa"><span class="q">10. Agent ki kamyabi kaise naapoge?</span><br>A: Sahi tool, sahi qeemat, sahi zubaan aur mukammal order se. Saath mein latency, tokens aur har message ki requests bhi.</div>
+<h3>🎤 10 Interview Questions</h3>
+<div class="qa"><span class="q">1. Agent loop samjhao.</span><br>A: Model tool maangta hai ya jawab deta hai. Tool maange to code use chala kar nateeja wapis bhejta hai, aur agla round shuru hota hai.</div>
+<div class="qa"><span class="q">2. Loop kab rukta hai?</span><br>A: Jab model koi tool na maange, ya 5 rounds poore ho jayein. Had poori ho to customer ko fallback message milta hai.</div>
+<div class="qa"><span class="q">3. Had 3 se 5 kyun ki?</span><br>A: Do products ke order mein search, search, quote aur jawab, yani 4 rounds lag sakte hain. 3 par wo adhoora reh jata.</div>
+<div class="qa"><span class="q">4. call_id kyun zaroori hai?</span><br>A: Ye har nateeje ko us ki asli tool call se jorta hai, khaas taur par jab ek round mein kai calls hon.</div>
+<div class="qa"><span class="q">5. Ek message mein kitni LLM requests?</span><br>A: Seedhe jawab mein 1. Tools ke saath aksar 2 se 4, aur zubaan theek karni ho to ek aur.</div>
+<div class="qa"><span class="q">6. Tool fail ho jaye to?</span><br>A: Poora traceback server log mein jata hai. Model ko sirf aam error milta hai, taa ke andar ki tafseel customer tak na jaye.</div>
+<div class="qa"><span class="q">7. LLM provider fail ho jaye to?</span><br>A: generate_response error pakar kar shaistagi ka jawab deta hai. Rate limit ka paigham alag hai aur customer ki zubaan mein aata hai.</div>
+<div class="qa"><span class="q">8. Model khaali jawab de to?</span><br>A: Code tayyar message deta hai. Pehle khaali jawab rewrite call mein chala gaya tha, aur us ki andar ki baat customer ko dikh gayi thi.</div>
+<div class="qa"><span class="q">9. Loop ko debug kaise karte ho?</span><br>A: Logs mein zubaan, round, tokens, tool ka naam, arguments aur nateeja dekhta hoon. Isi tarah pata chala ke rozana ki request limit khatam thi.</div>
+<div class="qa"><span class="q">10. Latency kaise kam karoge?</span><br>A: Rounds kam, prompt chhota aur tool results mukhtasar kar ke. Pehle naapna zaroori hai ke waqt model mein lag raha hai ya tool mein.</div>
+<h3>🎤 10 Interview Questions</h3>
+<div class="qa"><span class="q">1. Agents ki kaunsi qismein istemal kin?</span><br>A: Read-tool agent, action agent aur multi-agent crew. Seedhi salam dua par model bina tool ke jawab deta hai.</div>
+<div class="qa"><span class="q">2. Read aur write tool mein farq?</span><br>A: Read tool data dekhta hai, write tool data badalta hai. Write ke liye tasdeeq, idempotency aur pehchaan ki sakht jaanch chahiye.</div>
+<div class="qa"><span class="q">3. prepare_order read hai ya write?</span><br>A: Ye quote ki row likhta hai, lekin asli order nahi banata. Is liye is ka khatra place_order se kam hai.</div>
+<div class="qa"><span class="q">4. Quote aur order alag kyun?</span><br>A: Customer pehle total dekhta hai, phir haan kehta hai. Quote 15 minute mein expire hota hai, order mehfooz rehta hai.</div>
+<div class="qa"><span class="q">5. Reactive aur planning agent mein farq?</span><br>A: Reactive agent mojooda haalat par agla qadam leta hai. Planning agent pehle kai qadam sochta hai. Rabta loop mein chalta hai aur order ki tarteeb prompt deta hai.</div>
+<div class="qa"><span class="q">6. Workflow aur agent mein kya chunoge?</span><br>A: Tay-shuda raaste ke liye workflow, khule sawalon ke liye agent. Rabta mein baat cheet lachakdaar hai, order ke qawaid code mein pakke hain.</div>
+<div class="qa"><span class="q">7. Human-in-the-loop kahan hai?</span><br>A: Order se pehle customer tasdeeq karta hai. Complaint ka draft reviewer ki approval ke bagair final nahi hota.</div>
+<div class="qa"><span class="q">8. Idempotency kya hai?</span><br>A: Wahi darkhwast dobara aaye to doosra order na bane. quote_id database mein unique hai, is liye ek quote se ek hi order banta hai.</div>
+<div class="qa"><span class="q">9. Idempotency se bug kaise aaya?</span><br>A: Nayi darkhwast par purana order wapis mila, aur model ne use naya samjha. Ab istemal shuda quote par naye order ke liye error aata hai.</div>
+<div class="qa"><span class="q">10. Har business ko alag tools kaise diye?</span><br>A: Business config mein tools ki allowlist hai. Model ko wahi tools dikhte hain, aur run_tool chalane se pehle dobara jaanchta hai.</div>
+<h3>🎤 10 Interview Questions</h3>
+<div class="qa"><span class="q">1. LLM stateless hai, matlab?</span><br>A: Har API call alag hoti hai. Model ko pichli baat tabhi pata hoti hai jab hum use request mein bhejein.</div>
+<div class="qa"><span class="q">2. Memory kaise banayi?</span><br>A: Messages database mein save hote hain. Naye sawal ke saath usi session ki aakhri 5 baatein bheji jati hain.</div>
+<div class="qa"><span class="q">3. Sliding window ka nuqsan?</span><br>A: Purani zaroori baat window se nikal sakti hai. Isi liye order aur quote history ke bajaye database mein rehte hain.</div>
+<div class="qa"><span class="q">4. History aur state mein farq?</span><br>A: History guftagu ka text hai. State kaam ka pakka haal hai, jaise khula quote ya order ka status.</div>
+<div class="qa"><span class="q">5. quote_id wala bug kya tha?</span><br>A: quote_id tool result mein tha, history mein nahi. Agle message par model use bhool kar naya quote banata raha. Ab server khud quote dhoondta hai.</div>
+<div class="qa"><span class="q">6. Timestamp wala bug?</span><br>A: Do quotes ka waqt barabar nikla aur ghalat quote chun liya gaya. Ab naya quote purane khule quotes mita deta hai, to khula quote ek hi rehta hai.</div>
+<div class="qa"><span class="q">7. Sessions alag kaise rakhte ho?</span><br>A: History aur quotes ki queries session_id se filter hoti hain. Tools ko session server deta hai, model nahi.</div>
+<div class="qa"><span class="q">8. Lambi guftagu ke liye kya karoge?</span><br>A: Aakhri baatein poori, purani ka khulasa, aur zaroori haqaiq database mein. Rabta mein abhi sirf sliding window hai.</div>
+<div class="qa"><span class="q">9. Vector memory kab chahiye?</span><br>A: Jab purani baaton mein matlab ke hisaab se talaash karni ho. Order status jaisi pakki cheez ke liye SQL behtar hai.</div>
+<div class="qa"><span class="q">10. Memory mein privacy ka khayal?</span><br>A: Sirf zaroori data model ko do. Order status mein naam aur phone nahi, aur order ke jawab mein phone masked hota hai.</div>
+
+<!-- ================= CHAPTER 5 ================= -->
+<h2 id="ch5">Chapter 5: Agent Planning and Reasoning</h2>
+
+<div class="kid">Achha mulazim <b>tarteeb</b> jaanta hai: pehle cheez dhoondo, phir bill banao, phir ijazat lo, <b>phir</b> order likho. Aur maalik ka usool: mulazim ka plan suno, lekin tijori ka taala <b>apne paas</b> rakho.</div>
+
+<div class="pro">Planning do jagah hoti hai: model ke andar (reasoning effort) aur <b>prompt mein likhi numbered tarteeb</b>. Chhote models (20B) ke liye likhi tarteeb zyada bharosemand hai. Lekin plan par bharosa <b>zero</b>: har invariant (tasdeeq, idempotency, identity) <b>code enforce</b> karta hai.</div>
+
+<div class="rabta">Prompt v8 ki tarteeb + code ki diwaar:
+<pre><code># Prompt: 1.search &rarr; 2.quantity &rarr; 3.prepare_order &rarr; 4.summary &rarr; 5.place_order
+# Code (orders.py): tasdeeq quote ke BAAD wale message mein honi chahiye
+if confirmed_after and quote.created_at >= confirmed_after:
+    raise OrderError(["Show this total to the customer first..."])</code></pre>
+Asli case: customer ne ek hi message mein sab likha ("taramira 250ml do, Ali 0321..., haan") &mdash; total dekhe <b>bagair</b>. Code ne roka: pehle total, phir haan. <b>Informed consent, code mein.</b></div>
+
+<h3>🎤 10 Interview Questions</h3>
+
+<div class="qa"><span class="q">1. Agent ko multi-step task kaise karwate ho?</span><br>
+A: Prompt mein numbered steps, lekin har critical step par code ka check. Rabta mein order ke 6 steps prompt mein hain, aur confirmation, quote ownership aur expiry code verify karta hai.</div>
+
+<div class="qa"><span class="q">2. REASONING_EFFORT kya hai, tum ne kya rakha?</span><br>
+A: Model kitna "soch" kar jawab de. Maine <code>low</code> rakha kyunke mera kaam tool-driven hai: facts tools se aate hain, lambi soch sirf latency aur tokens barhati thi.</div>
+
+<div class="qa"><span class="q">3. Model plan ke beech mein ghalat qadam utha le to?</span><br>
+A: Tool level par rukta hai. Jaise bina confirmation <code>place_order</code> bulaya to tool <code>problems</code> lautata hai: "customer has not confirmed yet", aur model customer se poochta hai. Error message bhi model ke liye hidayat hai.</div>
+
+<div class="qa"><span class="q">4. Chain-of-thought production chat mein dikhate ho?</span><br>
+A: Nahi. Reasoning internal hai; customer ko sirf final jawab. Aur reasoning mein kabhi kabhi internal baatein hoti hain jo leak nahi honi chahiyein.</div>
+
+<div class="qa"><span class="q">5. "Informed consent" agent mein kaise enforce kiya?</span><br>
+A: Server har turn ka <code>turn_started_at</code> context mein deta hai. Quote isi turn mein bana ho to order nahi banta: yani customer ne total <b>dekh kar</b> haan kaha ho, ye code ki shart hai.</div>
+
+<div class="qa"><span class="q">6. Prompt mein steps likhne ki had kya hai?</span><br>
+A: Prompt lamba hota jata hai (mera v1 se v8 tak), tokens aur rate limits par asar parta hai, aur model phir bhi kabhi bhoolta hai. Is liye rule of thumb: zubaan aur tarteeb prompt mein, <b>guarantees code mein</b>.</div>
+
+<div class="qa"><span class="q">7. Ek concrete misaal jahan model ne plan follow nahi kiya?</span><br>
+A: Pehle order ke baad usi chat mein naye customer ne order diya; model ne naya quote banaye <b>bagair</b> place_order bulaya. Idempotency ne purana order lauta diya aur model ne usay "naya order ban gaya" keh diya. Fix: used quote bina quote-ID ke kabhi nahi lautta, error aata hai "Nothing new was ordered".</div>
+
+<div class="qa"><span class="q">8. Quantity jaisi ambiguity kaise handle ki?</span><br>
+A: Roman Urdu mein "do" aakhir mein "give" hai, pehle "2". Prompt mein misaal ke saath rule, tool ki quantity description mein bhi, summary mein quantity hamesha visible, aur order sirf confirmation ke baad: chaar layers.</div>
+
+<div class="qa"><span class="q">9. Agent kab clarify kare, kab assume?</span><br>
+A: Jahan ghalti mehngi ho wahan poocho (size: 250ml vs 1L = 4x paisa), jahan sasti aur visible ho wahan default + dikhao (quantity 1, summary mein nazar aati hai).</div>
+
+<div class="qa"><span class="q">10. ReAct pattern kya hai, tumhara loop usse kaise milta hai?</span><br>
+A: Reason + Act: model sochta hai, tool chalata hai, observation dekh kar agla qadam. Mera loop yehi hai: har round mein ya function_call (Act) ya final answer, aur tool results observations ban kar wapis jate hain.</div>
+
+<div class="remember">💡 Plan model ka, <b>taale code ke</b>.</div>
+
+<!-- ================= CHAPTER 6 ================= -->
+<h2 id="ch6">Chapter 6: Tool Calling and APIs</h2>
+
+<div class="kid">Manager <b>hukam</b> deta hai ("cashier, bill banao"), lekin tijori ki <b>chaabi cashier</b> ke paas hai. Manager kitna bhi zor de, tijori khud nahi khol sakta.</div>
+
+<div class="pro">LLM tool <b>chalata nahi</b>: sirf naam + JSON arguments deta hai. Code registry se check kar ke chalata hai. Arguments <b>untrusted</b> hain (validation har tool mein), identity <b>server ke context</b> se (session, last message, turn time), aur results <b>minimal</b> (jo data model tak nahi gaya, wo leak nahi ho sakta).</div>
+
+<div class="rabta">
+<pre><code>def run_tool(name, raw_arguments, db, context=None):
+    allowed = {t["name"] for t in business_tools()}       # business allowlist
+    if tool_function is None or name not in allowed:
+        return {"error": f"Unknown tool: {name}"}
+    if name in CONTEXT_TOOLS:                              # place_order, prepare_order
+        if not context or not context.get("session_id"):
+            return {"error": "This tool needs a chat session."}
+        return tool_function(db, context, **arguments)</code></pre>
+<code>place_order</code> ke parameters mein <code>session_id</code> <b>hai hi nahi</b>: strict schema extra field rokta hai, Python TypeError deta hai, aur quote ownership check teesri diwaar hai.</div>
+
+<h3>🎤 10 Interview Questions</h3>
+
+<div class="qa"><span class="q">1. Tool calling flow explain karo.</span><br>
+A: Model ko tools ki list schemas ke saath jati hai; wo function_call (naam + JSON args) lautata hai; mera code registry se validate kar ke chalata hai; result call_id ke saath wapis; model usse final jawab banata hai.</div>
+
+<div class="qa"><span class="q">2. Model ke arguments par bharosa kyun nahi?</span><br>
+A: Wo user input jitne hi untrusted hain: ghalat, adhoore, ya injected ho sakte hain. Har tool khud validate karta hai: order ID ka pattern, query length, quantity ka range, aur Python ka jaal bhi: <code>isinstance(True, int)</code> True hai, is liye bool alag se roka.</div>
+
+<div class="qa"><span class="q">3. Registry/allowlist kya bachati hai?</span><br>
+A: Model koi bhi naam bol sakta hai, jaise "delete_all_orders". Registry ka matlab: jo list mein nahi, chalega hi nahi. Aur per-business allowlist: Nature's Fresh PakShop ka tool maange to "Unknown tool".</div>
+
+<div class="qa"><span class="q">4. Context vs arguments ka farq?</span><br>
+A: Arguments model deta hai (untrusted); context server (session_id, last_user_message, turn_started_at). Identity aur authorization se judi har cheez context se: model attacker ke kehne par bhi kisi aur ki session use nahi kar sakta.</div>
+
+<div class="qa"><span class="q">5. Tool ka error customer ko kaise dikhta hai?</span><br>
+A: Nahi dikhta. Raw exception sirf server log mein (traceback ke saath); model ko generic error ya structured <code>problems</code> jata hai jo use batata hai ab kya karna hai. Stack trace mein paths aur internals hote hain.</div>
+
+<div class="qa"><span class="q">6. "Tool output is also a prompt" ka matlab?</span><br>
+A: Model result parh kar agla qadam uthata hai, to result design hidayat hai. <code>size_matched: false</code> dekh kar bot khud kehta hai "5 litre nahi hai". Khatra bhi yehi: result ke andar injected text model tak pohanchta hai (indirect injection).</div>
+
+<div class="qa"><span class="q">7. Tool schemas mein strict mode kyun?</span><br>
+A: <code>strict: true</code> + <code>additionalProperties: false</code> model ko exactly schema ke mutabiq args par majboor karta hai: na extra field, na missing required. Attack surface aur parsing errors dono kam.</div>
+
+<div class="qa"><span class="q">8. Ek tool-calling bug jo tum ne fix kiya?</span><br>
+A: Prompt v8 ne browse_catalog ka zikr kiya jo registry mein abhi tha hi nahi; provider ne call reject ki aur backend 500 dene laga. Sabaq: prompt, registry, business config ek saath badlo, aur LLM call try/except mein ho taa ke customer ko graceful fallback mile.</div>
+
+<div class="qa"><span class="q">9. Tool results mein kitna data lautate ho?</span><br>
+A: Minimum. Order status mein naam/phone nahi; receipt mein phone masked (0300•••4567). Data minimization: jo model tak nahi gaya wo kisi jawab mein leak nahi ho sakta.</div>
+
+<div class="qa"><span class="q">10. Ek message mein kai tool calls aa sakti hain?</span><br>
+A: Haan, parallel calls. Isi liye har result call_id ke saath jata hai. Mera loop sab calls chala kar sab results attach karta hai, phir agla round.</div>
+
+<div class="remember">💡 Model <b>maangta</b> hai, code <b>faisla</b> karta hai, server <b>pehchaan</b> rakhta hai.</div>
+
+<!-- ================= CHAPTER 7 ================= -->
+<h2 id="ch7">Chapter 7: RAG for AI Agents</h2>
+
+<div class="kid">Mulazim ko sab ratta nahi; zaroorat par <b>library</b> se kitab nikalta hai. Lekin <b>qeemat</b> wo kitab se nahi, <b>register</b> se dekhta hai, kyunke register pakka hota hai.</div>
+
+<div class="pro"><b>Agentic RAG:</b> search ek <b>tool</b> hai jo model zaroorat par bulata hai aur query khud (English mein) rewrite karta hai. ⭐ Lekin asal design decision: <b>kya RAG mein jaye, kya structured data mein</b>. Jo cheez exact chahiye (price, stock) wo SQL; jo samajhne wali hai (policies, process) wo RAG.</div>
+
+<div class="rabta">
+<pre><code>search_policies   &rarr; RAG: chunks + MiniLM embeddings + cosine (threshold 0.25)
+search_products   &rarr; SQL: aliases + size parsing ("aadha kilo" &rarr; 500 G)
+browse_catalog    &rarr; SQL: GROUP BY category (ginti ke saath)</code></pre>
+Numbers: Hit@1 overall 87% (English 88%, Roman Urdu 86%); query rewriting ne Roman Urdu score 0.382 &rarr; 0.589 kiya; baseline (bina RAG) 0/3 tha, RAG ke saath 3/3.</div>
+
+<h3>🎤 10 Interview Questions</h3>
+
+<div class="qa"><span class="q">1. RAG kya hai, ek line mein?</span><br>
+A: Model ko jawab se pehle apne documents se relevant tukde la kar dena, taa ke jawab memory ke bajaye <b>mere data</b> par grounded ho.</div>
+
+<div class="qa"><span class="q">2. Chunking kaise ki aur kyun?</span><br>
+A: Markdown headings se semantic chunks, 120 words + 20 overlap, aur har chunk par contextual header (parent heading) taa ke "it" jaise lafz apna context na kho dein. 17 chunks bane.</div>
+
+<div class="qa"><span class="q">3. Threshold 0.25 kahan se aaya?</span><br>
+A: Calibration se: sahi matches ka minimum score 0.382 tha, irrelevant (pizza) ka max 0.135. Beech mein 0.25 rakha. Andaza nahi, naap.</div>
+
+<div class="qa"><span class="q">4. Price RAG se kyun nahi?</span><br>
+A: Retrieval similarity hai, guarantee nahi: chunks mein paas likhi qeematein mix ho sakti hain, aur 250ml ki price 1L ko lag sakti hai. Price deterministic lookup hai: SQL se, code se, har dafa same.</div>
+
+<div class="qa"><span class="q">5. Agentic RAG plain RAG se kaise behtar?</span><br>
+A: Har message par search nahi hota ("salam" par zero cost); model query rewrite karta hai (Roman Urdu &rarr; English docs: 0.382 &rarr; 0.589); aur na milne par model ko saaf "not found" milta hai, ghalat context nahi.</div>
+
+<div class="qa"><span class="q">6. Embeddings kaunse, aur local kyun?</span><br>
+A: Multilingual MiniLM (384-dim), local. Groq embeddings endpoint 404 tha, aur local ka faida: muft, private, aur Urdu support. Trade-off: startup/memory, jo ONNX se theek ho raha hai.</div>
+
+<div class="qa"><span class="q">7. Index idempotent kaise rakha?</span><br>
+A: Re-index par duplicate chunks nahi bante: business ke purane chunks replace hote hain, aur embedding_model column check hota hai taa ke purane model ke vectors naye se mix na hon (mismatch par error).</div>
+
+<div class="qa"><span class="q">8. RAG evaluate kaise kiya?</span><br>
+A: Retrieval cases (query &rarr; expected source + heading) par Hit@1, zubaan ke hisaab se alag (English 88%, Roman Urdu 86%), aur end-to-end chat cases alag. Retrieval aur generation ko alag naapna zaroori hai warna pata nahi chalta ghalti kahan hai.</div>
+
+<div class="qa"><span class="q">9. Hybrid search kya hai, kyun backlog mein?</span><br>
+A: Vector + keyword (BM25) mila kar: exact naam/codes keyword pakarta hai, meaning vector. Mere catalog mein spelling mistakes ("jira") miss hoti hain; hybrid ya fuzzy matching v2 mein.</div>
+
+<div class="qa"><span class="q">10. RAG hallucination rokta hai?</span><br>
+A: Kam karta hai, khatam nahi. Model ab bhi chunks ko ghalat jor sakta hai ya cite ghalat kar sakta hai (mere Checker ne ek source ghara tha). Is liye citations verify hoti hain aur critical facts tools se aate hain.</div>
+
+<div class="remember">💡 <b>RAG samajh ke liye, SQL sach ke liye.</b></div>
+
+<!-- ================= CHAPTER 8 ================= -->
+<h2 id="ch8">Chapter 8: Single vs Multi-Agent (CrewAI)</h2>
+
+<div class="kid">Chhota kaam = ek mulazim. Bara kaam = <b>team</b>: ek parhta hai, ek register se jaanchta hai, ek chitthi likhta hai. Aur chitthi bahar jane se pehle <b>maalik ke dastakhat</b>.</div>
+
+<div class="pro">Multi-agent tab jab kaam ke <b>alag hisse alag maharat</b> maangein aur alag jaanchne hon. Qeemat: zyada tokens, zyada latency, mushkil debugging. Default hamesha <b>single agent + tools</b>; crew sirf jahan zaroori.</div>
+
+<div class="rabta">Complaint crew (Day 5): ek LLM ka khulasa "8 din mein pohancha" ko "8 din late" bana deta tha (faithfulness error), to kaam toda:
+<pre><code>Analyst (no tools) &rarr; Policy Checker (get_order_status + search_policies, read-only)
+&rarr; Writer (no tools) &rarr; guardrails (review_draft) &rarr; HUMAN approval</code></pre>
+Numbers: ~29s, ~17k tokens fi complaint; no_forbidden_words 60% &rarr; 80% guardrails ke baad; din ka hisaab (working days, windows) <b>code</b> karta hai, AI nahi.</div>
+
+<h3>🎤 10 Interview Questions (CrewAI focus)</h3>
+
+<div class="qa"><span class="q">1. CrewAI mein agent, task, crew kya hain?</span><br>
+A: Agent = kirdar (role, goal, backstory, tools, LLM); Task = us kirdar ka kaam + expected output; Crew = agents + tasks ki tarteeb (mera sequential: Analyst &rarr; Checker &rarr; Writer), jahan har task ka output agle ka context banta hai.</div>
+
+<div class="qa"><span class="q">2. Multi-agent kyun banaya, single se kya masla tha?</span><br>
+A: Ek LLM se parhna + policy check + likhna ek saath karwaya to facts mix hote the ("8 din mein" &rarr; "8 din late"). Roles alag kiye to har qadam alag testable ho gaya, aur sirf Checker ko data access diya.</div>
+
+<div class="qa"><span class="q">3. Least privilege crew mein kaise laga?</span><br>
+A: Analyst aur Writer ke tools khaali; sirf Checker ke paas 2 read-only tools. Complaint ke text mein injection ho bhi to Writer ke paas nuqsan ka koi zariya hi nahi. Test assert karta hai: <code>analyst.tools == []</code>.</div>
+
+<div class="qa"><span class="q">4. Crew ke tools naye likhe?</span><br>
+A: Nahi, adapter pattern: CrewAI ke BaseTool wrappers wahi hardened functions (<code>get_order_status</code>, <code>search_knowledge</code>) bulate hain jo chat use karti hai. Ek logic, do interfaces: validation duplicate nahi hui.</div>
+
+<div class="qa"><span class="q">5. Human-in-the-loop kaise implement kiya?</span><br>
+A: Crew background job mein chalti hai (202 + job_id); draft <code>awaiting_approval</code> par rukta hai; <code>POST /complaints/{id}/approve</code> reviewer ke naam aur optional edited_reply ke saath; pehle ya dobara approve par 409. Draft customer tak kabhi direct nahi jata.</div>
+
+<div class="qa"><span class="q">6. Guardrails kya pakarte hain, LLM se kyun nahi?</span><br>
+A: Code-based <code>review_draft</code>: compensation ke wade, unstated timelines, contact details, Urdu reply mein Hindi lafz. Code is liye ke deterministic, free aur instant hai: LLM judge in simple patterns ke liye overkill aur khud unreliable.</div>
+
+<div class="qa"><span class="q">7. Crew ko evaluate kaise kiya?</span><br>
+A: 5 cases: order ID detection, har finding ka label (POLICY BROKEN / UNCLEAR), reply language, must/must-not words, aur ek injection case. Components 100%, forbidden-words 60% &rarr; 80%. Agent "accha lag raha" kaafi nahi, numbers chahiye.</div>
+
+<div class="qa"><span class="q">8. Crew ki cost, aur isse kya faisla kiya?</span><br>
+A: ~17k tokens, ~29s fi complaint: chat se kai guna. Faisla: orders, prices, status single agent + tools par; crew sirf complaints. Rate limit (100 req/day) ne ye aur validate kiya.</div>
+
+<div class="qa"><span class="q">9. Crew mein hallucination ka waqia?</span><br>
+A: Checker ne aisa source cite kiya jo retrieve hua hi nahi tha. Fix: tools asli source field lautate hain aur eval citations match karta hai. Sabaq: model ka citation bhi untrusted hai.</div>
+
+<div class="qa"><span class="q">10. CrewAI vs LangGraph, kab kya?</span><br>
+A: CrewAI role-based, jaldi shuru, kam control; LangGraph explicit graph: branches, checkpoints, interrupts, replay. Roles wala linear kaam = CrewAI; deterministic workflow jisme pause/resume chahiye (jaise order flow) = LangGraph. Mera v2 order flow LangGraph par ja raha hai, aur dono ka eval se muqabla hoga.</div>
+
+<div class="remember">💡 Team tab banao jab kaam team maange; <b>bill hamesha ginti ka</b> (tokens, seconds) rakho.</div>
+<!-- ================= CHAPTER 9 ================= -->
+<h2 id="ch9">Chapter 9: Building an AI Agent, Step by Step</h2>
+
+<div class="kid">Ghar ki tarteeb: <b>bunyaad</b> &rarr; diwaarein &rarr; darwaze &rarr; taale &rarr; rang. Chhat pehle nahi dalti! Aur har manzil ke baad <b>inspector</b> aata hai (tests), warna oopar banate jao aur neeche ka pata hi na chale ke toot gaya.</div>
+
+<div class="pro">Agent banane ki sahi tarteeb: boring bunyaad pehle (API, DB, validation, tests), AI baad mein. Har qadam par: masla &rarr; chhota sa hal &rarr; test &rarr; agla. Aur <b>har bug eval case banta hai</b>, taa ke wohi ghalti dobara kabhi chup chaap na aaye.</div>
+
+<div class="rabta">Rabta ke 8 din, yehi seedhi:
+<pre><code>Day 1: FastAPI + memory + DB     Day 5: Multi-agent + approval
+Day 2: Validation + jobs + tests Day 6: Next.js UI (Urdu/RTL)
+Day 3: Pehla READ tool           Day 7: Asli catalog (185 products)
+Day 4: RAG as a tool             Day 8: WRITE tools + safety</code></pre>
+Tests 0 &rarr; 38 &rarr; <b>69</b>; prompts v1 &rarr; v8; har din PR + merge. Day 8 ke 5 bare bugs (jhoota order, bhoola quote, "do"=2, timestamps, rate limit) sirf is liye pakre gaye ke har layer ke neeche tests the.</div>
+
+<h3>🎤 10 Interview Questions</h3>
+
+<div class="qa"><span class="q">1. AI agent project kahan se shuru karte ho?</span><br>
+A: AI se nahi, bunyaad se: API, database, validation, tests. Maine Day 1-2 mein LLM ke bina memory, CRUD aur pytest banaya; tool Day 3 par aaya. Ulta karo to har AI bug ke neeche hilti hui zameen hoti hai.</div>
+
+<div class="qa"><span class="q">2. Prompt versioning kyun aur kaise?</span><br>
+A: Har bari tabdeeli nayi file (naturesfresh_v1 ... v8), purani barqarar. Faida: eval mein versions ka muqabla, aur regression par wapas jana mumkin. .env mein PROMPT_VERSION se switch.</div>
+
+<div class="qa"><span class="q">3. Bug milne par tumhara process kya hai?</span><br>
+A: Reproduce &rarr; asli wajah (logs/traceback) &rarr; fix &rarr; us bug ka test &rarr; eval case. Misaal: "Sara ka jhoota order" ab ek pytest test bhi hai aur multi-turn eval case bhi.</div>
+
+<div class="qa"><span class="q">4. Branching/PR workflow kya rakha?</span><br>
+A: Har din ek feature branch (feature/store-orders), din ke aakhir PR with What/Why/Tested/Limitations, merge, phir main par tests. Known limitations PR mein likhna imaandari bhi hai aur reviewer ka waqt bhi bachata hai.</div>
+
+<div class="qa"><span class="q">5. LLM wale code ko test kaise karte ho jab output har dafa alag hai?</span><br>
+A: Teen tabqe: unit tests mein LLM mock (deterministic), tools ke apne tests bina LLM ke, aur asli LLM sirf eval harness mein jahan exact strings nahi, must_contain/must_not_contain aur tool-call checks hain.</div>
+
+<div class="qa"><span class="q">6. Ek refactor jo tests ne bachaya?</span><br>
+A: Roman Urdu words list update karte waqt purana set ghalti se replace ho gaya; "mera order late aya hai" English detect hone laga. Purane regression test ne foran pakra. Wo test na hota to bot chupke se ghalat zubaan bolta.</div>
+
+<div class="qa"><span class="q">7. Scope kaise control kiya 13 din mein?</span><br>
+A: Har feature "kaafi accha" par rukta hai, backlog mein likh kar aage. Jaise fuzzy search aur language-ID model v2 mein; core (catalog, order, eval, deploy) kabhi nahi kat-ta.</div>
+
+<div class="qa"><span class="q">8. Seed/demo data se asli data par kaise gaye?</span><br>
+A: PakShop fictional se Nature's Fresh real: PDF se validated CSV (all-or-nothing import, line-number errors), data ke 4 tazaad maalik se confirm karne ki list, aur purana demo ENABLE_LEGACY_DEMOS flag ke peeche.</div>
+
+<div class="qa"><span class="q">9. Agent ki "definition of done" kya hai tumhare liye?</span><br>
+A: Tests green + eval cases pass + ek asli end-to-end manual run + logs mein tool calls sahi + PR merged. Sirf "chat mein accha jawab aya" kabhi done nahi.</div>
+
+<div class="qa"><span class="q">10. Dobara shuru karo to kya alag karoge?</span><br>
+A: Eval harness Day 3 par hi bana leta (cases to likhe the, runner late hai), aur request/token counting pehle din se: rate limit ka sabaq pehle hi mil jata.</div>
+
+<div class="remember">💡 <b>Boring bunyaad, phir AI.</b> Har bug ek test, har test ek deewar.</div>
+
+<!-- ================= CHAPTER 10 ================= -->
+<h2 id="ch10">Chapter 10: Real World Use Cases</h2>
+
+<div class="kid">Khilona gari kamre mein chalti hai. <b>Asli</b> gari ko sarak, petrol, traffic aur gadde milte hain. AI ka asli imtihaan bhi asli dukaan, asli customer aur asli (ganda) data hai.</div>
+
+<div class="pro">Real deployment ke teen sach: (1) data kabhi saaf nahi hota, (2) users system ke "khush raaste" par nahi chalte, (3) zubaan textbook jaisi nahi hoti. Enterprise AI ka aadha kaam <b>entity resolution</b> hai: user ke alfaaz &rarr; system ki cheez.</div>
+
+<div class="rabta">Nature's Fresh (asli store, Islamabad) ne jo sikhaya:
+<table>
+<tr><th>Asli masla</th><th>Hal</th></tr>
+<tr><td>PDF mein price conflict (1500 vs 1600), image-only page</td><td>Validated CSV + maalik se confirm list + OCR v2</td></tr>
+<tr><td>"sarson ka tel", "aadha kilo", "pao"</td><td>Aliases + unit normalization (L&rarr;ML, KG&rarr;G)</td></tr>
+<tr><td>"do" = give ya 2; "chiye/he/main/pass" spellings</td><td>Prompt rules + words list + rewrite check + (v2) char n-gram model</td></tr>
+<tr><td>"Kripya" (Hindi) Urdu reply mein</td><td>Code-level Hindi&rarr;Urdu replacement, zero LLM cost</td></tr>
+<tr><td>"rate list bhej do" (koi product name nahi)</td><td>browse_catalog: categories + counts (GROUP BY)</td></tr>
+</table></div>
+
+<h3>🎤 10 Interview Questions</h3>
+
+<div class="qa"><span class="q">1. Fictional demo se real client par kya badla?</span><br>
+A: Sab se bara farq: ghalti ki qeemat. Fictional mein ghalat price ek bug tha; real mein customer ka paisa aur dukaan ka bharosa. Is liye prices sirf structured data se, orders mein confirmation code mein, aur data issues maalik se confirm hone tak safe defaults (Gulqand out-of-stock rakha).</div>
+
+<div class="qa"><span class="q">2. Messy PDF se structured catalog kaise banaya?</span><br>
+A: PDF &rarr; CSV haath + jaanch se: har size alag row (apni price), aliases column, required columns, all-or-nothing import with line-number errors, BOM handling. 4 tazaad mile jo sirf insaani review ne pakre.</div>
+
+<div class="qa"><span class="q">3. Roman Urdu ki sab se bari technical mushkil?</span><br>
+A: Koi standard spelling nahi: chahiye/chiye/chaiye, hai/he, mein/main. Word-list detection 4 dafa haari. Isi liye plan: char n-gram classifier (TF-IDF + LogReg) asli failed messages par, jo nayi spellings bhi generalize karta hai.</div>
+
+<div class="qa"><span class="q">4. Code-switching (Urdu+English mix) kaise handle kiya?</span><br>
+A: Detection teen levels: Urdu script share (>=50% letters), Roman Urdu word markers, warna English with soft instruction. Aur reply side par ensure_language: ghalat zubaan ka jawab rewrite hota hai, Hindi words code se replace.</div>
+
+<div class="qa"><span class="q">5. User testing ne kya pakra jo unit tests nahi pakar sakte the?</span><br>
+A: Urdu reply mein English price note; "do"=2 misread; ek hi message mein name+phone+haan par quote loop; purane quote se jhoota "order placed"; "rate list" par dead-end. Har ek ab eval case hai.</div>
+
+<div class="qa"><span class="q">6. Store owner (non-technical) ke liye kya design kiya?</span><br>
+A: CSV upload with dry-run preview (kya add/remove/price change hoga) aur removals par 409 jab tak confirm na kare: 181 products ek ghalat file se urne ka haadsa khud dekha tha. Status ke liye admin page (state machine ke saath) aa raha hai.</div>
+
+<div class="qa"><span class="q">7. WhatsApp integration kyun sirf link, API kyun nahi?</span><br>
+A: wa.me link free aur instant hai: customer ek tap mein store se baat karta hai, order ID pre-filled. WhatsApp Business API ko Meta approval + per-message cost chahiye: v2, jab volume justify kare.</div>
+
+<div class="qa"><span class="q">8. Delivery charges ka data kaise model kiya?</span><br>
+A: Zones JSON (fee &rarr; areas list) sources ke saath; charge code lagayega (address &rarr; sector matching), AI kabhi nahi. Unknown area = "store WhatsApp par batayegi", ghara hua charge kabhi nahi.</div>
+
+<div class="qa"><span class="q">9. Agar client kal kahe "menu badal gaya", system kaise handle karta hai?</span><br>
+A: Admin CSV upload: dry-run diff dikhata hai, removals par confirmation, import all-or-nothing aur idempotent. Orders purani prices rakhte hain (price copied per item), to purani receipts sahi rehti hain.</div>
+
+<div class="qa"><span class="q">10. Is use case ko doosre business par kaise le jaoge?</span><br>
+A: Pehle din se multi-tenant: business JSON config (naam, WhatsApp, price note, tools allowlist), per-business prompts, data mein business column. Naya store = nayi config + catalog CSV; code wahi.</div>
+
+<div class="remember">💡 Asli AI product = <b>model 20% + data/zubaan/edge-cases 80%</b>.</div>
+
+<!-- ================= CHAPTER 11 ================= -->
+<h2 id="ch11">Chapter 11: Safety, Evaluation and Limitations</h2>
+
+<div class="kid">Factory mein har gari <b>test track</b> se guzarti hai, har darwaze par <b>taala</b> hota hai, aur manual mein saaf likha hota hai ke gari <b>kya nahi</b> kar sakti. Teeno ke bagair gari sarak par nahi jati.</div>
+
+<div class="pro">Teen sutoon: <b>Safety</b> (prompt pehli diwaar, code asli diwaar), <b>Evaluation</b> (har behavior ek naapne wala case; "accha lag raha hai" koi naap nahi), <b>Limitations</b> (rate limits, hallucination, detection ki had: inhein jaanna aur likhna bhi engineering hai).</div>
+
+<div class="rabta">Rabta ki diwaarein ek nazar mein:
+<pre><code>Identity:     session server context se; AI de hi nahi sakta
+Confirmation: words check + quote ke BAAD wala turn (code)
+Idempotency:  quote_id UNIQUE (DB) + "Nothing new was ordered"
+IDOR-proof:   NF-XXXXXX random (secrets), 0/O/1/I nahi
+Privacy:      phone masked; receipt sirf ordering chat; status mein PII nahi
+Content:      health claims mana; Hindi&rarr;Urdu; injection par bhi asli data
+Resilience:   RateLimitError alag (BUSY msg), graceful fallback, empty-reply guard</code></pre>
+Eval: store_cases.json mein 25+ cases, multi-turn <code>turns</code>, <code>forbidden_tools</code>, aur eval file ka apna guard test.</div>
+
+<h3>🎤 10 Interview Questions</h3>
+
+<div class="qa"><span class="q">1. Prompt injection kya hai, tum ne kaise defend kiya?</span><br>
+A: User ya data ke andar chhupe hukam jo model ko rules torwayein. Defense layered: prompt kehta hai ignore karo lekin asli sawal ka jawab do (over-refusal se bachna); asal mein tools wahi chalte hain jo registry+allowlist mein hain, identity context se, aur write par code checks. Injection "zaafran free" kehlwa nahi saka: tool ne Rs 400 lautaya.</div>
+
+<div class="qa"><span class="q">2. Agent ki sab se khatarnak failure kya hai?</span><br>
+A: Jhoota "ho gaya": model kahe order placed jab bana hi nahi. Maine dekha jab used quote par already_placed laut-ta tha aur model ne naye customer ko "confirm ho gaya" keh diya. Fix: bina quote-ID ke used quote error deta hai, to model ke paas jhoota ID hota hi nahi.</div>
+
+<div class="qa"><span class="q">3. Over-refusal kya hai?</span><br>
+A: Hifazat ke chakkar mein madad bhi band: injection wale message par bot ne asli price bhi nahi batayi. Fix prompt mein: malicious hidayat ignore karo, lekin real product question ka jawab real data se do.</div>
+
+<div class="qa"><span class="q">4. Eval harness mein kya naapte ho?</span><br>
+A: Required tools chale? Forbidden tools (bina confirmation place_order) to nahi chale? Reply language sahi? must_contain_any (exact price) hai? must_not_contain (health claims, "free", phone) nahi? Multi-turn flows ke liye turns. Aur order IDs database se verify.</div>
+
+<div class="qa"><span class="q">5. LLM-as-judge use kiya?</span><br>
+A: Abhi nahi: mere checks deterministic hain (strings, tools, DB), jo sasta aur stable hai. LLM-judge tone/helpfulness jaisi soft cheezon ke liye v2 mein, lekin judge khud bhi unreliable ho sakta hai is liye uske bhi spot-checks honge.</div>
+
+<div class="qa"><span class="q">6. Rate limits se kya seekha?</span><br>
+A: Free tier: 100 requests/day, aur ek message 2-4 requests = sirf 30-50 messages! Fix: RateLimitError alag catch (customer ko "abhi bohat sawal", language-wise), per-message request logging, aur agla kaam calls kam karna. Demo se pehle provider limits parhna ab checklist mein hai.</div>
+
+<div class="qa"><span class="q">7. Masked phone, random IDs: kyun?</span><br>
+A: IDOR: sequential IDs se koi doosron ke orders guess kar leta; secrets-random NF-XXXXXX se 1 arab combinations. Phone kabhi poora wapis nahi (0300&bull;&bull;&bull;4567): jo data model/UI tak nahi gaya wo leak nahi hota.</div>
+
+<div class="qa"><span class="q">8. Guardrails code mein ya LLM se?</span><br>
+A: Patterns (Hindi words, compensation promises, contact details) code mein: deterministic, free, instant, testable. LLM sirf wahan jahan samajh chahiye. Mera Hindi&rarr;Urdu replacement regex hai, zero tokens.</div>
+
+<div class="qa"><span class="q">9. Model ki ek limitation jo accept ki, fix nahi?</span><br>
+A: 20B model kabhi language instruction bhool jata hai. 100% prompt se fix karne ke bajaye detection+rewrite layer lagayi aur ghalat jumle training data mein jama kar raha hoon (v2 classifier). Limitation ko document + mitigate karna bhi hal hai.</div>
+
+<div class="qa"><span class="q">10. Safety kab "kaafi" hoti hai?</span><br>
+A: Jab har irreversible action ke saamne kam az kam ek code-level diwaar ho, har mili ghalti ka eval case ho, aur limitations likhi hon. 100% kabhi nahi hota; layered + measured hota hai.</div>
+
+<div class="remember">💡 <b>Prompt kehta hai, code rokta hai, eval saabit karta hai.</b></div>
+
+<!-- ================= CHAPTER 12 ================= -->
+<h2 id="ch12">Chapter 12: Deployment and the Future</h2>
+
+<div class="kid">Khilona kamre mein chalta hai; asli gari ko <b>sarak</b> (hosting), <b>number plate</b> (URL), petrol pump (database) aur <b>service center</b> (monitoring) chahiye. Aur garage mein agli gari ka naqsha bhi hota hai (v2).</div>
+
+<!-- (jari: Chapter 12) -->
+
+<div class="pro">Deploy ka matlab sirf "upload" nahi: environment parity (Docker), managed database + migrations (Alembic), CI gate (tests + eval pass to hi deploy), secrets dashboard mein, health checks, aur free-tier realities (sleep/wake, memory limits) ka design mein shamil hona.</div>
+
+<div class="rabta">Rabta ka deploy plan:
+<pre><code>Vercel  &rarr; Next.js frontend
+Render  &rarr; FastAPI backend (Docker, 512MB &rarr; isi liye ONNX embeddings,
+          lazy CrewAI import; free tier sota hai &rarr; "server jaag raha hai" UX)
+Neon    &rarr; PostgreSQL + Alembic (pehli migration: orders mein address)
+CI      &rarr; GitHub Actions: pytest + eval gate, phir deploy</code></pre>
+Future = Rabta v2 roadmap: LangGraph order flow (checkpoints + interrupts), MCP tools, VLM se mahana rate-list image &rarr; catalog, LoRA language-ID, Ollama benchmark.</div>
+
+<h3>🎤 10 Interview Questions</h3>
+
+<div class="qa"><span class="q">1. Deploy stack kya hai aur kyun?</span><br>
+A: Vercel (Next.js ka ghar), Render (Docker backend, free tier), Neon (managed Postgres, serverless). Teeno free tiers: pilot ke liye zero cost, aur har hissa alag scale ho sakta hai. Azure credits the lekin complexity zyada thi; simple stack jo hamesha live rahe, behtar demo hai.</div>
+
+<div class="qa"><span class="q">2. Docker kyun, requirements.txt kaafi nahi?</span><br>
+A: "Mere laptop par chalta hai" ka ilaaj: image mein OS + Python + dependencies + code sab fixed. Render wahi image chalata hai jo maine test ki. Aur 512MB limit ne slim image (ONNX, no torch) par majboor kiya: constraint ne architecture behtar ki.</div>
+
+<div class="qa"><span class="q">3. SQLite se Postgres kyun aur kaise?</span><br>
+A: SQLite single-file hai: Render ke ephemeral disk par data deploy ke saath ur jata; concurrent writes bhi masla. Neon managed Postgres hai. Migration Alembic se: schema versioned scripts mein, SQLAlchemy models wahi rehte hain, sirf DATABASE_URL badalta hai.</div>
+
+<div class="qa"><span class="q">4. CI/CD pipeline kya karegi?</span><br>
+A: Push par: install &rarr; pytest (69 tests) &rarr; store eval gate (threshold se neeche to fail) &rarr; deploy. Matlab: jo ghalti test ya eval pakarta hai, wo production tak pohanch hi nahi sakti.</div>
+
+<div class="qa"><span class="q">5. Secrets production mein kahan?</span><br>
+A: Render/Vercel dashboard ke environment variables; .env sirf local, git se bahar. Rotate karna ho to dashboard mein badlo + restart: code touch nahi hota.</div>
+
+<div class="qa"><span class="q">6. Free tier ki sab se bari reality jo design mein aayi?</span><br>
+A: Teen: Render sleep (~30s wake &rarr; frontend "server jaag raha hai" message), 512MB (ONNX + lazy imports), aur Groq 100 req/day (request counting + BUSY message + prompt slimming). Limits ko chhupane ke bajaye design mein shamil kiya.</div>
+
+<div class="qa"><span class="q">7. Production mein monitoring kya hogi?</span><br>
+A: Structured logs: [LANG], [TOOL CALL], [LLM] tokens/rounds, [LANGUAGE FIX], [LLM RATE LIMIT]; health endpoint + weekly check; aur eval ko cron par chala kar drift dekhna v2 mein. Jo naapa nahi, wo theek nahi hota.</div>
+
+<div class="qa"><span class="q">8. LangGraph v2 mein kyun, CrewAI ki jagah?</span><br>
+A: Order flow deterministic workflow hai: explicit states, branches, checkpointing (resume after crash), human interrupt (confirmation). Ye LangGraph ki khoobi hai. CrewAI roles wale kaam (complaints) ke liye rahega: dono ka eval se muqabla hoga.</div>
+
+<div class="qa"><span class="q">9. MCP kya hai aur kyun seekhna?</span><br>
+A: Model Context Protocol: tools ko standard interface dena taa ke koi bhi MCP-compatible client (Claude, IDEs) unhein use kar sake. Mere tools pehle se registry pattern par hain: MCP server banana natural agla qadam hai, aur postings mein tezi se aa raha hai.</div>
+
+<div class="qa"><span class="q">10. Agents ka future 2 minute mein?</span><br>
+A: Standards (MCP), graph workflows with checkpoints, multimodal input (meri monthly rate-list image VLM se parhegi), chhote specialized models bare ke saath (mera language-ID LoRA), aur on-device/local (Ollama benchmark). Lekin bunyaad wahi: tools, state server par, code ki diwaarein, aur eval ka gate. Framework badalte hain, usool nahi.</div>
+
+<div class="remember">💡 <b>Deploy ek feature hai, aakhri qadam nahi.</b> Limits ko design mein shamil karo, chhupao mat.</div>
+
+<!-- ================= THE END ================= -->
+<h2 id="end">🧠 Poori Kitab Ek Safhay Par</h2>
+
+<table>
+<tr><th>Ch</th><th>Ek line ka nichor</th></tr>
+<tr><td>1</td><td>Agent = zimmedar kaam, sirf smart jawab nahi</td></tr>
+<tr><td>2</td><td>Loop ki har iteration paisa hai; rounds gino</td></tr>
+<tr><td>3</td><td>Agent ki qisam uske khatarnak-tareen tool se</td></tr>
+<tr><td>4</td><td>State server par, model ki memory par kabhi nahi</td></tr>
+<tr><td>5</td><td>Plan model ka, taale code ke</td></tr>
+<tr><td>6</td><td>Model maangta hai, code faisla, server pehchaan</td></tr>
+<tr><td>7</td><td>RAG samajh ke liye, SQL sach ke liye</td></tr>
+<tr><td>8</td><td>Team tab jab kaam team maange; bill ginti ka</td></tr>
+<tr><td>9</td><td>Boring bunyaad pehle; har bug ek test</td></tr>
+<tr><td>10</td><td>Asli product = data/zubaan/edge-cases 80%</td></tr>
+<tr><td>11</td><td>Prompt kehta, code rokta, eval saabit karta</td></tr>
+<tr><td>12</td><td>Deploy feature hai; limits design mein</td></tr>
+</table>
+
+<div class="remember">📘 <b>Rabta AI</b> &middot; Shoaib Hassan &middot; naturesfreshpk pilot &middot; December 2026<br>
+"Maine parha nahi, banaya hai." 💪</div>
+
+</body>
+</html>
