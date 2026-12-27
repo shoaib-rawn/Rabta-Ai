@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -7,6 +8,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
+
+os.environ["ENABLE_LEGACY_DEMOS"] = "true"
+os.environ["DATABASE_URL"] = "sqlite://"
 
 from app import index_knowledge
 from app.database import Base, get_db
@@ -655,6 +659,7 @@ def test_tools_are_scoped_per_business(db_session, monkeypatch):
     names = {tool["name"] for tool in business_tools()}
     assert names == {
         "search_products", "browse_catalog", "search_policies",
+        "get_delivery_charge",
         "prepare_order", "place_order", "get_store_order",
     }
 
@@ -865,7 +870,10 @@ def test_order_tools_use_the_server_session(db_session, monkeypatch):
 
     quote = run_tool(
         "prepare_order",
-        json.dumps({"items": [{"product_id": "TARAMIRA-OIL-250-ML", "quantity": 2}]}),
+        json.dumps({
+            "items": [{"product_id": "TARAMIRA-OIL-250-ML", "quantity": 2}],
+            "address": "House 1, D-13 Islamabad",
+        }),
         db_session, context,
     )
     assert quote["total"] == 800
@@ -932,3 +940,127 @@ def test_receipt_only_for_the_ordering_chat(client, monkeypatch):
         f"/orders/{order['order_id']}/receipt", params={"session_id": "chat-2"}
     )
     assert other.status_code == 404
+def test_small_talk_needs_no_llm():
+    from app.services.chatbot import quick_reply
+
+    assert "Hello" in quick_reply("hlo", "english")
+    assert "Alaikum" in quick_reply("Assalam-o-Alaikum!", "english")
+    assert quick_reply("ok", "english") is None
+    assert quick_reply("hello, desi ghee?", "english") is None
+
+
+def test_rate_limit_uses_backup_model(monkeypatch):
+    from types import SimpleNamespace
+
+    import httpx
+    from openai import RateLimitError
+
+    from app.services import chatbot
+
+    calls = []
+
+    def fake_create(**options):
+        calls.append(options["model"])
+        if options["model"] == "main":
+            response = httpx.Response(429, request=httpx.Request("POST", "http://test"))
+            raise RateLimitError("limit", response=response, body=None)
+        return SimpleNamespace(headers={}, parse=lambda: "ok")
+
+    raw = SimpleNamespace(create=fake_create)
+    fake_client = SimpleNamespace(responses=SimpleNamespace(with_raw_response=raw))
+    monkeypatch.setattr(chatbot, "client", fake_client)
+    monkeypatch.setattr(chatbot, "OPENAI_MODEL", "main")
+    monkeypatch.setattr(chatbot, "FALLBACK_MODEL", "backup")
+    monkeypatch.setattr(chatbot, "primary_blocked_until", 0.0)
+
+    assert chatbot.create_response("test", input="hi") == "ok"
+    assert chatbot.create_response("test", input="hi") == "ok"
+    assert calls == ["main", "backup", "backup"]   # doosri dafa main ko chhera nahi
+def test_price_note_uses_customer_language(monkeypatch):
+    from app.services import chatbot
+
+    monkeypatch.setattr(chatbot, "current_business", lambda: {
+        "price_note": "Prices may change.",
+        "price_note_translations": {"roman_urdu": "Qeematein badal sakti hain."},
+    })
+    answer = "Desi Ghee Rs 3300. Prices may change."
+    assert chatbot.localize_price_note(answer, "roman_urdu").endswith("badal sakti hain.")
+    assert chatbot.localize_price_note(answer, "english") == answer
+
+
+# ---------- Delivery tests (Day 9) ----------
+
+def test_delivery_charge_from_address():
+    from app.services.delivery import delivery_charge
+
+    def fee(address):
+        return delivery_charge("naturesfresh", address)["fee"]
+
+    assert fee("House 12, Street 5, G-9/4 Islamabad") == 200
+    assert fee("house 3 street 2 g10 markaz") == 200
+    assert fee("E 11/2, Islamabad") == 100
+    assert fee("Bahria Phase 7") == 500
+    assert fee("DHA Phase 5, Lahore") is None
+    assert fee("House 1, D-13 Islamabad") is None
+    assert fee("G-9 ya E-11") is None
+
+
+def test_delivery_charge_tool(monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    assert tools.get_delivery_charge(None, "G-9/4")["fee"] == 200
+    assert tools.get_delivery_charge(None, "D-13")["fee"] is None
+    assert len(tools.get_delivery_charge(None, "")["zones"]) == 4
+
+
+def test_delivery_is_in_the_total_and_receipt(db_session):
+    from app.services.orders import receipt_dict
+
+    load_store_catalog(db_session)
+    address = "House 12, Street 5, G-9/4 Islamabad"
+    quote = create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 1}
+    ], address=address)
+    assert quote["items_total"] == 400
+    assert quote["total"] == 600
+
+    order = place_order(db_session, "naturesfresh", "s1", None, "Ali", "03001234567", "haan")
+    assert order["total"] == 600
+    assert "address" not in order
+
+    receipt = receipt_dict(
+        db_session.get(StoreOrder, order["order_id"]), {"display_name": "Test Store"}
+    )
+    assert receipt["address"] == address
+    assert receipt["delivery_fee"] == 200
+
+
+def test_order_tool_needs_an_address(db_session, monkeypatch):
+    monkeypatch.setenv("BUSINESS_NAME", "naturesfresh")
+    load_store_catalog(db_session)
+    create_quote(db_session, "naturesfresh", "s1", [
+        {"product_id": "TARAMIRA-OIL-250-ML", "quantity": 1}
+    ])
+    context = {"session_id": "s1", "last_user_message": "haan"}
+    args = json.dumps({"customer_name": "Ali", "phone": "03001234567"})
+
+    result = run_tool("place_order", args, db_session, context)
+    assert "address" in result["problems"][0]
+    assert db_session.query(StoreOrder).count() == 0
+
+
+def test_house_no_is_not_a_refusal():
+    assert is_confirmation("House No 12, G-9/4, haan confirm")
+    assert not is_confirmation("no, haan mat karo")
+
+
+def test_do_at_the_end_means_give():
+    two = [{"product_id": "X", "quantity": 2}]
+    assert tools.fix_do_quantity(two, "taramira oil 250 ml do")[0]["quantity"] == 1
+    assert tools.fix_do_quantity(two, "do bottle taramira oil")[0]["quantity"] == 2
+    assert tools.fix_do_quantity(two, "2 kar do")[0]["quantity"] == 2
+
+
+def test_address_keeps_the_chat_language():
+    history = [{"role": "user", "content": "taramira oil 250 ml do"}]
+    message = "Ali 03001234567, House No 12, Street 5, G-9/4 Islamabad"
+    assert "wrote in Roman Urdu" in script_instruction(message, history)

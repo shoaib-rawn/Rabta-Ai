@@ -26,6 +26,12 @@ function formatDate(value: string | null) {
   });
 }
 
+// null = dukaan batayegi, 0 = muft. Dono alag baatein hain
+function deliveryLabel(fee: number | null) {
+  if (fee === null) return "To be confirmed";
+  return fee === 0 ? "Free" : money(fee);
+}
+
 type Props = { orderId: string; sessionId: string };
 
 export default function ReceiptView({ orderId, sessionId }: Props) {
@@ -62,11 +68,13 @@ export default function ReceiptView({ orderId, sessionId }: Props) {
     <main className="mx-auto max-w-xl p-6 text-ink">
       <header className="border-b border-jade-100 pb-4">
         <h1 className="text-xl font-semibold">{receipt.store.name}</h1>
-        {receipt.store.address && <p className="text-sm text-slate-soft">{receipt.store.address}</p>}
+        {receipt.store.address && (
+          <p className="text-sm text-slate-soft">{receipt.store.address}</p>
+        )}
         <p className="mt-3 text-sm font-medium text-jade-700">Order confirmation</p>
       </header>
 
-      <dl className="mt-4 grid grid-cols-2 gap-y-1 text-sm">
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
         <dt className="text-slate-soft">Order ID</dt>
         <dd className="text-right font-medium">{receipt.order_id}</dd>
         <dt className="text-slate-soft">Date</dt>
@@ -77,6 +85,12 @@ export default function ReceiptView({ orderId, sessionId }: Props) {
         <dd className="text-right">{receipt.customer_name}</dd>
         <dt className="text-slate-soft">Mobile</dt>
         <dd className="text-right">{receipt.phone}</dd>
+        {receipt.address && (
+          <>
+            <dt className="text-slate-soft">Deliver to</dt>
+            <dd className="break-words text-right" dir="auto">{receipt.address}</dd>
+          </>
+        )}
       </dl>
 
       <table className="mt-6 w-full text-sm">
@@ -93,7 +107,9 @@ export default function ReceiptView({ orderId, sessionId }: Props) {
             <tr key={`${item.name}-${item.size}`}>
               <td className="py-2">
                 {item.name}
-                {item.size && <span className="whitespace-nowrap text-slate-soft"> · {item.size}</span>}
+                {item.size && (
+                  <span className="whitespace-nowrap text-slate-soft">{` \u00b7 ${item.size}`}</span>
+                )}
               </td>
               <td className="whitespace-nowrap py-2 text-right">{money(item.unit_price)}</td>
               <td className="py-2 text-right">{item.quantity}</td>
@@ -102,6 +118,16 @@ export default function ReceiptView({ orderId, sessionId }: Props) {
           ))}
         </tbody>
         <tfoot>
+          <tr className="border-t border-jade-100">
+            <td className="pt-2" colSpan={3}>Items total</td>
+            <td className="whitespace-nowrap pt-2 text-right">{money(receipt.items_total)}</td>
+          </tr>
+          <tr>
+            <td className="py-2" colSpan={3}>Delivery</td>
+            <td className="whitespace-nowrap py-2 text-right">
+              {deliveryLabel(receipt.delivery_fee)}
+            </td>
+          </tr>
           <tr className="border-t-2 border-jade-700 font-semibold">
             <td className="py-2" colSpan={3}>Total</td>
             <td className="whitespace-nowrap py-2 text-right">{money(receipt.total)}</td>
@@ -109,7 +135,9 @@ export default function ReceiptView({ orderId, sessionId }: Props) {
         </tfoot>
       </table>
 
-      <p className="mt-4 text-sm text-slate-soft">{receipt.delivery_note}</p>
+      {receipt.delivery_note && (
+        <p className="mt-4 text-sm text-slate-soft">{receipt.delivery_note}</p>
+      )}
       <p className="mt-1 text-xs text-slate-soft">{receipt.note}</p>
 
       <div className="mt-6 flex gap-2 print:hidden">

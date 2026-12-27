@@ -119,11 +119,14 @@ export type Receipt = {
   order_id: string;
   status: string;
   items: ReceiptItem[];
+  items_total: number;
+  delivery_fee: number | null;
   total: number;
   customer_name: string;
   phone: string;
+  address: string | null;
   created_at: string | null;
-  delivery_note: string;
+  delivery_note: string | null;
   note: string;
   store: { name: string; address: string | null; website: string | null };
 };
